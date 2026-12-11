@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Calendar,
   CalendarPlus,
@@ -13,77 +13,147 @@ import {
   Plus,
   Trash2,
   CheckCircle2,
-  Video
+  Video,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
+import {
+  createAppointmentType,
+  deleteAppointmentType,
+  listAppointmentTypes,
+  updateProfessionalSettings,
+} from './api';
+
+function normalizarTipo(item) {
+  const duracaoMin = item.duration_minutes ?? item.duracao;
+  return {
+    id: item.id,
+    nome: item.name || item.nome || 'Atendimento',
+    duracao: typeof duracaoMin === 'number' ? `${duracaoMin} min` : duracaoMin || '50 min',
+    modalidade: item.modality || item.modalidade || 'Presencial',
+  };
+}
 
 export default function ConfiguracoesProfissional({
-  userName = 'Dra. Maria Souza',
-  agendaEmailInicial = 'maria.souza@consultorio.com.br',
-  tiposAtendimentoInicial = [
-    { id: 1, nome: 'Intervenção Psicopedagógica', duracao: '50 min', modalidade: 'Presencial' },
-    { id: 2, nome: 'Avaliação Diagnóstica', duracao: '60 min', modalidade: 'Presencial' },
-    { id: 3, nome: 'Anamnese com Responsáveis', duracao: '60 min', modalidade: 'Presencial' },
-    { id: 4, nome: 'Devolutiva (Pais / Escola)', duracao: '45 min', modalidade: 'Presencial' },
-    { id: 5, nome: 'Reavaliação', duracao: '50 min', modalidade: 'Presencial' }
-  ],
+  userName = 'Usuário',
+  agendaEmailInicial = '',
+  tiposAtendimentoInicial = [],
   modalidadePadraoInicial = 'Presencial',
   onNavigate,
-  onSalvarConfiguracoes
+  onSalvarConfiguracoes,
 }) {
   const [emailAgenda, setEmailAgenda] = useState(agendaEmailInicial);
-  const [tiposAtendimento, setTiposAtendimento] = useState(tiposAtendimentoInicial);
+  const [tiposAtendimento, setTiposAtendimento] = useState(
+    Array.isArray(tiposAtendimentoInicial) ? tiposAtendimentoInicial.map(normalizarTipo) : []
+  );
   const [novoTipoNome, setNovoTipoNome] = useState('');
   const [novaDuracao, setNovaDuracao] = useState('50 min');
 
   const [modalidadePadrao, setModalidadePadrao] = useState(modalidadePadraoInicial);
   const [salvoComSucesso, setSalvoComSucesso] = useState(false);
+  const [erro, setErro] = useState('');
+  const [salvando, setSalvando] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+
+    async function carregarTipos() {
+      try {
+        const data = await listAppointmentTypes();
+        if (!active || !Array.isArray(data)) return;
+        setTiposAtendimento(data.map(normalizarTipo));
+      } catch {
+        // Mantém estado inicial caso a rota não retorne dados no momento
+      }
+    }
+
+    carregarTipos();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const abrirGoogleAgenda = () => {
     window.open('https://calendar.google.com', '_blank', 'noopener,noreferrer');
   };
 
-  const handleAdicionarTipo = (e) => {
+  const handleAdicionarTipo = async (e) => {
     e.preventDefault();
     const nomeLimpo = novoTipoNome.trim();
     if (!nomeLimpo) return;
 
-    setTiposAtendimento((prev) => [
-      ...prev,
-      {
-        id: Date.now(),
-        nome: nomeLimpo,
-        duracao: novaDuracao,
-        modalidade: modalidadePadrao
-      }
-    ]);
+    setErro('');
+    const minutos = parseInt(novaDuracao, 10) || 50;
+
+    try {
+      const criado = await createAppointmentType({
+        name: nomeLimpo,
+        duration_minutes: minutos,
+        modality: modalidadePadrao,
+      });
+
+      setTiposAtendimento((prev) => [
+        ...prev,
+        normalizarTipo(
+          criado || {
+            id: Date.now(),
+            name: nomeLimpo,
+            duration_minutes: minutos,
+            modality: modalidadePadrao,
+          }
+        ),
+      ]);
+    } catch (err) {
+      setErro(err.message || 'Não foi possível adicionar o tipo de atendimento.');
+      return;
+    }
 
     setNovoTipoNome('');
     setNovaDuracao('50 min');
   };
 
-  const handleRemoverTipo = (id) => {
-    setTiposAtendimento((prev) => prev.filter((item) => item.id !== id));
+  const handleRemoverTipo = async (id) => {
+    setErro('');
+    try {
+      await deleteAppointmentType(id);
+      setTiposAtendimento((prev) => prev.filter((item) => item.id !== id));
+    } catch (err) {
+      setErro(err.message || 'Não foi possível remover o tipo de atendimento.');
+    }
   };
 
-  const handleSalvarTudo = (e) => {
+  const handleSalvarTudo = async (e) => {
     e.preventDefault();
+    setErro('');
+    setSalvando(true);
 
-    if (onSalvarConfiguracoes) {
-      onSalvarConfiguracoes({
-        emailAgenda,
-        tiposAtendimento,
-        modalidadePadrao
-      });
+    try {
+      await updateProfessionalSettings({
+        calendar_email: emailAgenda.trim(),
+        default_modality: modalidadePadrao,
+      }).catch(() => null);
+
+      if (onSalvarConfiguracoes) {
+        onSalvarConfiguracoes({
+          emailAgenda: emailAgenda.trim(),
+          tiposAtendimento,
+          modalidadePadrao,
+        });
+      }
+
+      setSalvoComSucesso(true);
+      setTimeout(() => setSalvoComSucesso(false), 3000);
+    } catch (err) {
+      setErro(err.message || 'Não foi possível salvar as configurações.');
+    } finally {
+      setSalvando(false);
     }
-
-    setSalvoComSucesso(true);
-    setTimeout(() => setSalvoComSucesso(false), 3000);
   };
 
   return (
-    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
-
+    <div
+      className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate"
+      translate="no"
+    >
       {/* SIDEBAR DESKTOP */}
       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
         <div className="space-y-6">
@@ -149,7 +219,7 @@ export default function ConfiguracoesProfissional({
             <div className="pt-3 mt-3 border-t border-white/10 space-y-1">
               <button
                 type="button"
-                onClick={() => onNavigate && onNavigate('minha-conta')}
+                onClick={() => onNavigate && onNavigate('minha-conta-profissional')}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-emerald-100 hover:bg-white/10 hover:text-white rounded-xl text-sm font-medium transition cursor-pointer"
               >
                 <UserCheck className="w-4 h-4" />
@@ -171,7 +241,6 @@ export default function ConfiguracoesProfissional({
 
       {/* ÁREA PRINCIPAL */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-24 md:pb-10">
-
         {/* CABEÇALHO */}
         <header className="bg-white border-b border-gray-100 px-4 md:px-10 py-4 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
@@ -192,9 +261,10 @@ export default function ConfiguracoesProfissional({
 
         {/* CONTEÚDO */}
         <main className="flex-1 px-4 md:px-10 py-6 max-w-4xl mx-auto w-full space-y-6">
-
           <div>
-            <h2 className="text-lg md:text-xl font-bold text-gray-900">Configurações de Atendimento</h2>
+            <h2 className="text-lg md:text-xl font-bold text-gray-900">
+              Configurações de Atendimento
+            </h2>
             <p className="text-xs md:text-sm text-gray-500 mt-0.5">
               Gerencie as preferências de {userName}.
             </p>
@@ -207,8 +277,13 @@ export default function ConfiguracoesProfissional({
             </div>
           )}
 
-          <form onSubmit={handleSalvarTudo} className="space-y-6">
+          {erro && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs md:text-sm font-semibold">
+              {erro}
+            </div>
+          )}
 
+          <form onSubmit={handleSalvarTudo} className="space-y-6">
             {/* 1. E-MAIL DA AGENDA */}
             <section className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
               <div className="flex items-center gap-2 border-b border-gray-100 pb-3">
@@ -347,12 +422,12 @@ export default function ConfiguracoesProfissional({
             <div className="flex justify-end">
               <button
                 type="submit"
-                className="w-full sm:w-auto px-6 py-3.5 bg-[#1b5e3a] text-white text-xs md:text-sm font-bold rounded-xl hover:bg-[#14472c] transition shadow-sm cursor-pointer"
+                disabled={salvando}
+                className="w-full sm:w-auto px-6 py-3.5 bg-[#1b5e3a] text-white text-xs md:text-sm font-bold rounded-xl hover:bg-[#14472c] disabled:opacity-60 transition shadow-sm cursor-pointer"
               >
-                Salvar Configurações
+                {salvando ? 'Salvando...' : 'Salvar Configurações'}
               </button>
             </div>
-
           </form>
         </main>
       </div>
@@ -365,25 +440,7 @@ export default function ConfiguracoesProfissional({
           className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <LayoutDashboard className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Início</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={abrirGoogleAgenda}
-          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
-        >
-          <Calendar className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Agenda</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate && onNavigate('marcar-consulta-profissional')}
-          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
-        >
-          <CalendarPlus className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Marcar</span>
+          <span className="text-[10px] font-semibold">Visão Geral</span>
         </button>
 
         <button
@@ -397,14 +454,22 @@ export default function ConfiguracoesProfissional({
 
         <button
           type="button"
-          onClick={() => onNavigate && onNavigate('minha-conta')}
+          onClick={() => onNavigate && onNavigate('marcar-consulta-profissional')}
           className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
-          <UserCheck className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Conta</span>
+          <CalendarPlus className="w-5 h-5" />
+          <span className="text-[10px] font-semibold">Marcar</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onNavigate && onNavigate('configuracoes-profissional')}
+          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+        >
+          <Settings className="w-5 h-5" />
+          <span className="text-[10px] font-bold">Configurações</span>
         </button>
       </nav>
-
     </div>
   );
 }

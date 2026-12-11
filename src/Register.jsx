@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Mail, Lock, ArrowLeft, ShieldCheck, AlertCircle } from 'lucide-react';
 import logoImg from './folha.png';
-import folhaLoginImg from './FolhaLogin.jpg'; 
+import folhaLoginImg from './FolhaLogin.jpg';
+import { activateAccount } from './api';
 
 export default function Register({ onSwitchToLogin }) {
   const [email, setEmail] = useState('');
@@ -9,27 +10,42 @@ export default function Register({ onSwitchToLogin }) {
   const [confirmarSenha, setConfirmarSenha] = useState('');
   const [erro, setErro] = useState('');
   const [sucesso, setSucesso] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleAtivarAcesso = (e) => {
+  const handleAtivarAcesso = async (e) => {
     e.preventDefault();
     setErro('');
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (senha.length < 6) {
+      setErro('A senha deve ter no mínimo 6 caracteres.');
+      return;
+    }
 
     if (senha !== confirmarSenha) {
       setErro('As senhas não coincidem. Por favor, verifique.');
       return;
     }
 
-    if (email === 'naocadastrado@email.com') {
-      setErro('E-mail não encontrado. Por favor, contacte o seu profissional/clínica para solicitar o cadastro inicial.');
-      return;
-    }
+    setLoading(true);
 
-    setSucesso(true);
+    try {
+      await activateAccount(normalizedEmail, senha);
+      setSucesso(true);
+    } catch (err) {
+      setErro(
+        err.message ||
+          'Não foi possível ativar sua conta. Verifique o e-mail informado ou contate a clínica.'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div 
-      className="min-h-app w-full flex justify-center items-center relative overflow-hidden notranslate px-4 py-8 bg-cover bg-center bg-no-repeat bg-fixed" 
+    <div
+      className="min-h-app w-full flex justify-center items-center relative overflow-hidden notranslate px-4 py-8 bg-cover bg-center bg-no-repeat bg-fixed"
       style={{ backgroundImage: `url(${folhaLoginImg})` }}
       translate="no"
     >
@@ -38,7 +54,6 @@ export default function Register({ onSwitchToLogin }) {
 
       {/* CARD DE PRIMEIRO ACESSO CENTRALIZADO */}
       <div className="max-w-md w-full bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl p-8 lg:p-10 border border-white/20 relative z-10 space-y-6">
-        
         {/* Topo / Logo */}
         <div className="flex flex-col items-center text-center space-y-2">
           <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-[#1b5e3a] flex items-center justify-center border border-emerald-100 shadow-sm">
@@ -75,7 +90,6 @@ export default function Register({ onSwitchToLogin }) {
         ) : (
           /* Formulário de Ativação */
           <form onSubmit={handleAtivarAcesso} className="space-y-4">
-
             {erro && (
               <div className="bg-red-50 border border-red-100 p-3.5 rounded-xl flex items-start gap-2.5 text-red-700 text-xs">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -109,6 +123,7 @@ export default function Register({ onSwitchToLogin }) {
                 <input
                   type="password"
                   required
+                  minLength={6}
                   value={senha}
                   onChange={(e) => setSenha(e.target.value)}
                   placeholder="Mínimo de 6 caracteres"
@@ -126,6 +141,7 @@ export default function Register({ onSwitchToLogin }) {
                 <input
                   type="password"
                   required
+                  minLength={6}
                   value={confirmarSenha}
                   onChange={(e) => setConfirmarSenha(e.target.value)}
                   placeholder="Repita a senha escolhida"
@@ -136,9 +152,10 @@ export default function Register({ onSwitchToLogin }) {
 
             <button
               type="submit"
-              className="w-full py-3.5 bg-[#1b5e3a] text-white font-bold text-xs rounded-2xl hover:bg-[#14472c] transition shadow-sm mt-2 cursor-pointer"
+              disabled={loading}
+              className="w-full py-3.5 bg-[#1b5e3a] text-white font-bold text-xs rounded-2xl hover:bg-[#14472c] disabled:opacity-60 transition shadow-sm mt-2 cursor-pointer"
             >
-              Ativar Meu Acesso
+              {loading ? 'Ativando...' : 'Ativar Meu Acesso'}
             </button>
 
             <div className="text-center pt-2">
@@ -153,7 +170,6 @@ export default function Register({ onSwitchToLogin }) {
             </div>
           </form>
         )}
-
       </div>
     </div>
   );

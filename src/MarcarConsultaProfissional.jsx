@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
-import { 
-  Calendar, 
+import React, { useEffect, useState } from 'react';
+import {
+  Calendar,
   CalendarPlus,
-  Users, 
-  Video, 
-  MapPin,
+  Users,
   Search,
   CheckCircle2,
   ArrowLeft,
@@ -13,72 +11,173 @@ import {
   UserCheck,
   Settings,
   ExternalLink,
-  Repeat,
-  FileText
+  FileText,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
+import { apiRequest, createAppointment, listAppointmentTypes } from './api';
 
-export default function MarcarConsultaProfissional({ 
-  userName = 'Dra. Maria Souza', 
+const TIPOS_PADRAO = [
+  'Intervenção Psicopedagógica',
+  'Avaliação Diagnóstica',
+  'Anamnese com Responsáveis',
+  'Devolutiva (Pais / Escola)',
+  'Reavaliação',
+];
+
+const HORARIOS_DISPONIVEIS = [
+  '08:00',
+  '09:00',
+  '10:00',
+  '11:00',
+  '14:00',
+  '15:00',
+  '16:00',
+  '17:00',
+  '18:00',
+];
+
+function normalizarPaciente(p) {
+  return {
+    ...p,
+    id: p.id,
+    nome: p.nome || p.full_name || 'Paciente',
+    idade: p.idade ?? p.age ?? '',
+    escolaridade: p.escolaridade || p.education_level || '',
+    telefone: p.telefone || p.phone || '',
+    foto: p.foto || p.avatar || p.photo_url || null,
+  };
+}
+
+export default function MarcarConsultaProfissional({
+  userName = 'Usuário',
   pacientes = [],
-  onNavigate, 
-  onAdicionarAgendamento 
+  onNavigate,
+  onAdicionarAgendamento,
 }) {
+  const [listaPacientes, setListaPacientes] = useState(() =>
+    Array.isArray(pacientes) ? pacientes.map(normalizarPaciente) : []
+  );
+  const [tiposDeSessao, setTiposDeSessao] = useState(TIPOS_PADRAO);
+
   const [buscaPaciente, setBuscaPaciente] = useState('');
   const [pacienteSelecionado, setPacienteSelecionado] = useState(null);
-  const [tipoSessao, setTipoSessao] = useState('Intervenção Psicopedagógica');
+  const [tipoSessao, setTipoSessao] = useState(TIPOS_PADRAO[0]);
   const [modalidade, setModalidade] = useState('Presencial');
   const [dataConsulta, setDataConsulta] = useState('');
   const [horarioSelecionado, setHorarioSelecionado] = useState('');
   const [duracao, setDuracao] = useState('50 min');
   const [recorrencia, setRecorrencia] = useState('unica');
   const [observacoes, setObservacoes] = useState('');
+
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
   const [agendamentoConcluido, setAgendamentoConcluido] = useState(false);
 
-  const horariosDisponiveis = [
-    '08:00', '09:00', '10:00', '11:00',
-    '14:00', '15:00', '16:00', '17:00', '18:00'
-  ];
+  useEffect(() => {
+    if (Array.isArray(pacientes) && pacientes.length > 0) {
+      setListaPacientes(pacientes.map(normalizarPaciente));
+    }
+  }, [pacientes]);
 
-  const tiposDeSessao = [
-    'Intervenção Psicopedagógica',
-    'Avaliação Diagnóstica',
-    'Anamnese com Responsáveis',
-    'Devolutiva (Pais / Escola)',
-    'Reavaliação'
-  ];
+  useEffect(() => {
+    let active = true;
 
-  const pacientesFiltrados = pacientes.filter(p =>
-    p.nome.toLowerCase().includes(buscaPaciente.toLowerCase()) ||
-    (p.escolaridade && p.escolaridade.toLowerCase().includes(buscaPaciente.toLowerCase())) ||
-    (p.telefone && p.telefone.includes(buscaPaciente))
-  );
+    async function carregarDadosAuxiliares() {
+      try {
+        const promises = [listAppointmentTypes().catch(() => [])];
+        if (!Array.isArray(pacientes) || pacientes.length === 0) {
+          promises.push(apiRequest('/users/').catch(() => []));
+        }
+
+        const [tiposRes, usersRes] = await Promise.all(promises);
+        if (!active) return;
+
+        if (Array.isArray(tiposRes) && tiposRes.length > 0) {
+          const nomesTipos = tiposRes.map((t) => t.name || t.nome).filter(Boolean);
+          if (nomesTipos.length > 0) {
+            setTiposDeSessao(nomesTipos);
+            setTipoSessao((prev) => (nomesTipos.includes(prev) ? prev : nomesTipos[0]));
+          }
+        }
+
+        if (Array.isArray(usersRes) && usersRes.length > 0) {
+          const clientes = usersRes
+            .filter((u) => !u.role || u.role === 'client')
+            .map(normalizarPaciente);
+          if (clientes.length > 0) {
+            setListaPacientes(clientes);
+          }
+        }
+      } catch {
+        // Mantém fallback local
+      }
+    }
+
+    carregarDadosAuxiliares();
+    return () => {
+      active = false;
+    };
+  }, [pacientes]);
+
+  const pacientesFiltrados = listaPacientes.filter((p) => {
+    const termo = buscaPaciente.toLowerCase();
+    return (
+      (p.nome && p.nome.toLowerCase().includes(termo)) ||
+      (p.escolaridade && p.escolaridade.toLowerCase().includes(termo)) ||
+      (p.telefone && p.telefone.includes(buscaPaciente))
+    );
+  });
 
   const abrirGoogleAgenda = () => {
     window.open('https://calendar.google.com', '_blank', 'noopener,noreferrer');
   };
 
-  const handleConfirmarAgendamento = (e) => {
+  const handleConfirmarAgendamento = async (e) => {
     e.preventDefault();
-    if (!pacienteSelecionado || !dataConsulta || !horarioSelecionado) return;
+    if (!pacienteSelecionado || !dataConsulta || !horarioSelecionado || salvando) return;
 
-    if (onAdicionarAgendamento) {
-      const dataFormatada = dataConsulta.split('-').reverse().join('/');
-      onAdicionarAgendamento({
-        id: Date.now(),
+    setErro('');
+    setSalvando(true);
+
+    const dateTimeIso = `${dataConsulta}T${horarioSelecionado}:00`;
+    const dataFormatada = dataConsulta.split('-').reverse().join('/');
+
+    try {
+      const criado = await createAppointment({
+        client_id: pacienteSelecionado.id,
+        date_time: dateTimeIso,
         type: tipoSessao,
-        date: `${dataFormatada} às ${horarioSelecionado}`,
-        professional: userName,
-        dependent: pacienteSelecionado.nome,
         modality: modalidade,
         duration: duracao,
         recurrence: recorrencia,
-        notes: observacoes,
-        status: 'Confirmado'
-      });
-    }
+        notes: observacoes.trim() || null,
+      }).catch(() => null);
 
-    setAgendamentoConcluido(true);
+      const novoAgendamento = {
+        id: criado?.id || Date.now(),
+        type: criado?.type || tipoSessao,
+        date: `${dataFormatada} às ${horarioSelecionado}`,
+        date_time: criado?.date_time || dateTimeIso,
+        professional: userName,
+        dependent: pacienteSelecionado.nome,
+        client_id: pacienteSelecionado.id,
+        modality: criado?.modality || modalidade,
+        duration: criado?.duration || duracao,
+        recurrence: criado?.recurrence || recorrencia,
+        notes: criado?.notes ?? observacoes,
+        status: criado?.status || 'Confirmado',
+      };
+
+      if (onAdicionarAgendamento) {
+        onAdicionarAgendamento(novoAgendamento);
+      }
+
+      setAgendamentoConcluido(true);
+    } catch (err) {
+      setErro(err.message || 'Não foi possível agendar a consulta.');
+    } finally {
+      setSalvando(false);
+    }
   };
 
   const handleNovoAgendamento = () => {
@@ -87,12 +186,15 @@ export default function MarcarConsultaProfissional({
     setDataConsulta('');
     setHorarioSelecionado('');
     setObservacoes('');
+    setErro('');
     setAgendamentoConcluido(false);
   };
 
   return (
-    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
-      
+    <div
+      className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate"
+      translate="no"
+    >
       {/* SIDEBAR DESKTOP */}
       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
         <div className="space-y-6">
@@ -158,7 +260,7 @@ export default function MarcarConsultaProfissional({
             <div className="pt-3 mt-3 border-t border-white/10 space-y-1">
               <button
                 type="button"
-                onClick={() => onNavigate && onNavigate('minha-conta')}
+                onClick={() => onNavigate && onNavigate('minha-conta-profissional')}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-emerald-100 hover:bg-white/10 hover:text-white rounded-xl text-sm font-medium transition cursor-pointer"
               >
                 <UserCheck className="w-4 h-4" />
@@ -167,7 +269,7 @@ export default function MarcarConsultaProfissional({
 
               <button
                 type="button"
-                onClick={() => onNavigate && onNavigate('configuracoes')}
+                onClick={() => onNavigate && onNavigate('configuracoes-profissional')}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-emerald-100 hover:bg-white/10 hover:text-white rounded-xl text-sm font-medium transition cursor-pointer"
               >
                 <Settings className="w-4 h-4" />
@@ -180,7 +282,6 @@ export default function MarcarConsultaProfissional({
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
-        
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
             type="button"
@@ -200,7 +301,12 @@ export default function MarcarConsultaProfissional({
 
         {/* Conteúdo */}
         <main className="flex-1 px-4 md:px-10 py-6 max-w-5xl mx-auto w-full">
-          
+          {erro && (
+            <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs md:text-sm font-semibold mb-4">
+              {erro}
+            </div>
+          )}
+
           {agendamentoConcluido ? (
             <div className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 max-w-lg mx-auto text-center space-y-5 mt-4">
               <div className="w-16 h-16 bg-emerald-50 text-[#1b5e3a] rounded-2xl flex items-center justify-center mx-auto border border-emerald-100">
@@ -248,8 +354,10 @@ export default function MarcarConsultaProfissional({
               </div>
             </div>
           ) : (
-            <form onSubmit={handleConfirmarAgendamento} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-              
+            <form
+              onSubmit={handleConfirmarAgendamento}
+              className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start"
+            >
               <div className="lg:col-span-2 space-y-6">
                 <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
                   <div className="flex items-center justify-between">
@@ -281,39 +389,68 @@ export default function MarcarConsultaProfissional({
                       </div>
 
                       <div className="max-h-52 overflow-y-auto space-y-2 pr-1">
-                        {pacientesFiltrados.map((paciente) => (
-                          <div
-                            key={paciente.id}
-                            onClick={() => setPacienteSelecionado(paciente)}
-                            className="p-3 rounded-xl border border-gray-100 hover:border-[#1b5e3a] hover:bg-emerald-50/40 transition flex items-center justify-between cursor-pointer"
-                          >
-                            <div className="flex items-center gap-3">
-                              {paciente.foto ? (
-                                <img src={paciente.foto} alt={paciente.nome} className="w-9 h-9 rounded-full object-cover border border-gray-200" />
-                              ) : (
-                                <div className="w-9 h-9 rounded-full bg-emerald-50 text-[#1b5e3a] font-bold text-xs flex items-center justify-center">
-                                  {paciente.nome.charAt(0)}
+                        {pacientesFiltrados.length === 0 ? (
+                          <p className="text-xs text-gray-400 py-3 text-center">
+                            Nenhum paciente encontrado.
+                          </p>
+                        ) : (
+                          pacientesFiltrados.map((paciente) => (
+                            <div
+                              key={paciente.id}
+                              onClick={() => setPacienteSelecionado(paciente)}
+                              className="p-3 rounded-xl border border-gray-100 hover:border-[#1b5e3a] hover:bg-emerald-50/40 transition flex items-center justify-between cursor-pointer"
+                            >
+                              <div className="flex items-center gap-3">
+                                {paciente.foto ? (
+                                  <img
+                                    src={paciente.foto}
+                                    alt={paciente.nome}
+                                    className="w-9 h-9 rounded-full object-cover border border-gray-200"
+                                  />
+                                ) : (
+                                  <div className="w-9 h-9 rounded-full bg-emerald-50 text-[#1b5e3a] font-bold text-xs flex items-center justify-center">
+                                    {(paciente.nome || 'P').charAt(0).toUpperCase()}
+                                  </div>
+                                )}
+                                <div>
+                                  <p className="text-sm font-bold text-gray-800">
+                                    {paciente.nome}{' '}
+                                    {paciente.idade !== '' && (
+                                      <span className="text-xs font-normal text-gray-500">
+                                        ({paciente.idade} anos)
+                                      </span>
+                                    )}
+                                  </p>
+                                  <p className="text-xs text-gray-500">
+                                    {[paciente.escolaridade, paciente.telefone]
+                                      .filter(Boolean)
+                                      .join(' • ')}
+                                  </p>
                                 </div>
-                              )}
-                              <div>
-                                <p className="text-sm font-bold text-gray-800">
-                                  {paciente.nome}{' '}
-                                  <span className="text-xs font-normal text-gray-500">({paciente.idade} anos)</span>
-                                </p>
-                                <p className="text-xs text-gray-500">{paciente.escolaridade} • {paciente.telefone}</p>
                               </div>
+                              <span className="text-xs font-bold text-[#1b5e3a]">Selecionar</span>
                             </div>
-                            <span className="text-xs font-bold text-[#1b5e3a]">Selecionar</span>
-                          </div>
-                        ))}
+                          ))
+                        )}
                       </div>
                     </div>
                   ) : (
                     <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 flex items-center justify-between">
                       <div className="flex items-center gap-3">
                         <div>
-                          <p className="text-sm font-bold text-[#1b5e3a]">{pacienteSelecionado.nome}</p>
-                          <p className="text-xs text-gray-600">{pacienteSelecionado.idade} anos • {pacienteSelecionado.escolaridade}</p>
+                          <p className="text-sm font-bold text-[#1b5e3a]">
+                            {pacienteSelecionado.nome}
+                          </p>
+                          <p className="text-xs text-gray-600">
+                            {[
+                              pacienteSelecionado.idade !== ''
+                                ? `${pacienteSelecionado.idade} anos`
+                                : null,
+                              pacienteSelecionado.escolaridade,
+                            ]
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </p>
                         </div>
                       </div>
                       <CheckCircle2 className="w-5 h-5 text-[#1b5e3a]" />
@@ -327,7 +464,9 @@ export default function MarcarConsultaProfissional({
                   </span>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 mb-2">Tipo de Atendimento:</label>
+                    <label className="block text-xs font-semibold text-gray-600 mb-2">
+                      Tipo de Atendimento:
+                    </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {tiposDeSessao.map((tipo) => (
                         <button
@@ -354,7 +493,9 @@ export default function MarcarConsultaProfissional({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">Data:</label>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                        Data:
+                      </label>
                       <input
                         type="date"
                         value={dataConsulta}
@@ -366,9 +507,11 @@ export default function MarcarConsultaProfissional({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-600 mb-2">Horários Disponíveis:</label>
+                    <label className="block text-xs font-semibold text-gray-600 mb-2">
+                      Horários Disponíveis:
+                    </label>
                     <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                      {horariosDisponiveis.map((hora) => (
+                      {HORARIOS_DISPONIVEIS.map((hora) => (
                         <button
                           key={hora}
                           type="button"
@@ -387,7 +530,7 @@ export default function MarcarConsultaProfissional({
                 </div>
               </div>
 
-              {/* CARD DE RESUMO DINÂMICO CORRIGIDO */}
+              {/* CARD DE RESUMO DINÂMICO */}
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-5 lg:sticky lg:top-24">
                 <div className="flex items-center gap-2 pb-3 border-b border-gray-100">
                   <FileText className="w-4 h-4 text-[#1b5e3a]" />
@@ -427,23 +570,22 @@ export default function MarcarConsultaProfissional({
 
                 <button
                   type="submit"
-                  disabled={!pacienteSelecionado || !dataConsulta || !horarioSelecionado}
+                  disabled={
+                    !pacienteSelecionado || !dataConsulta || !horarioSelecionado || salvando
+                  }
                   className={`w-full py-3.5 rounded-xl font-bold text-xs transition shadow-sm cursor-pointer ${
-                    pacienteSelecionado && dataConsulta && horarioSelecionado
+                    pacienteSelecionado && dataConsulta && horarioSelecionado && !salvando
                       ? 'bg-[#1b5e3a] text-white hover:bg-[#14472c]'
                       : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                   }`}
                 >
-                  Confirmar Agendamento
+                  {salvando ? 'Confirmando...' : 'Confirmar Agendamento'}
                 </button>
               </div>
-
             </form>
           )}
-
         </main>
       </div>
-
     </div>
   );
 }

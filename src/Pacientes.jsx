@@ -1,36 +1,109 @@
-import React, { useState } from 'react';
-import {  
-  Search, 
-  ChevronRight, 
-  Calendar, 
+import React, { useEffect, useState } from 'react';
+import {
+  Search,
+  ChevronRight,
+  Calendar,
   CalendarPlus,
-  Users, 
-  UserPlus, 
+  Users,
+  UserPlus,
   UserCheck,
   LayoutDashboard,
   Settings,
   ExternalLink,
-  ArrowLeft
+  ArrowLeft,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
+import { listPatients } from './api';
 
-export default function Pacientes({ 
-  pacientes = [], 
-  setPacientes, 
-  onNavigate, 
-  onSelectPatient, 
-  userName = 'Dra. Maria Souza', 
-  profilePic = null 
+function normalizarPaciente(raw) {
+  if (!raw) return null;
+
+  const statusDerivado =
+    raw.status ||
+    (typeof raw.is_active === 'boolean' ? (raw.is_active ? 'ativo' : 'inativo') : 'ativo');
+
+  return {
+    ...raw,
+    id: raw.id,
+    nome: raw.nome || raw.full_name || raw.name || 'Paciente',
+    idade: raw.idade ?? raw.age ?? '',
+    escolaridade: raw.escolaridade || raw.education_level || '',
+    telefone: raw.telefone || raw.phone || '',
+    email: raw.email || '',
+    username: raw.username || '',
+    cpf: raw.cpf || '',
+    status: String(statusDerivado).toLowerCase(),
+    foto: raw.foto || raw.avatar || raw.photo_url || null,
+    ultimaConsulta: raw.ultimaConsulta || raw.last_appointment || null,
+  };
+}
+
+export default function Pacientes({
+  pacientes = [],
+  setPacientes,
+  onNavigate,
+  onSelectPatient,
 }) {
   const [abaAtiva, setAbaAtiva] = useState('ativos');
   const [busca, setBusca] = useState('');
+  const [pacientesLocais, setPacientesLocais] = useState(() =>
+    Array.isArray(pacientes) ? pacientes.map(normalizarPaciente).filter(Boolean) : []
+  );
+  const [carregando, setCarregando] = useState(false);
+
+  useEffect(() => {
+    if (Array.isArray(pacientes)) {
+      setPacientesLocais(pacientes.map(normalizarPaciente).filter(Boolean));
+    }
+  }, [pacientes]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function buscarPacientes() {
+      if (Array.isArray(pacientes) && pacientes.length > 0 && !setPacientes) return;
+
+      setCarregando(true);
+      try {
+        const res = await listPatients();
+        if (!active) return;
+
+        const brutos = Array.isArray(res)
+          ? res
+          : Array.isArray(res?.items)
+          ? res.items
+          : Array.isArray(res?.data)
+          ? res.data
+          : [];
+
+        const filtrados = brutos
+          .filter((u) => !u.role || u.role === 'client')
+          .map(normalizarPaciente)
+          .filter(Boolean);
+
+        setPacientesLocais(filtrados);
+        if (setPacientes) {
+          setPacientes(filtrados);
+        }
+      } catch {
+        // Mantém os itens atuais em caso de falha na requisição
+      } finally {
+        if (active) setCarregando(false);
+      }
+    }
+
+    buscarPacientes();
+    return () => {
+      active = false;
+    };
+  }, [pacientes, setPacientes]);
 
   const abrirGoogleAgenda = () => {
     window.open('https://calendar.google.com', '_blank', 'noopener,noreferrer');
   };
 
-  const pacientesAtivos = pacientes.filter((p) => (p.status || 'ativo') === 'ativo');
-  const pacientesInativos = pacientes.filter((p) => (p.status || 'ativo') === 'inativo');
+  const pacientesAtivos = pacientesLocais.filter((p) => (p.status || 'ativo') === 'ativo');
+  const pacientesInativos = pacientesLocais.filter((p) => (p.status || 'ativo') === 'inativo');
 
   const baseLista = abaAtiva === 'ativos' ? pacientesAtivos : pacientesInativos;
 
@@ -44,12 +117,14 @@ export default function Pacientes({
   });
 
   return (
-    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
-
+    <div
+      className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate"
+      translate="no"
+    >
       {/* SIDEBAR DESKTOP */}
       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
         <div className="space-y-6">
-          <div 
+          <div
             onClick={() => onNavigate && onNavigate('dashboard-profissional')}
             className="flex items-center gap-3 px-2 cursor-pointer"
           >
@@ -114,7 +189,7 @@ export default function Pacientes({
             <div className="pt-3 mt-3 border-t border-white/10 space-y-1">
               <button
                 type="button"
-                onClick={() => onNavigate && onNavigate('minha-conta')}
+                onClick={() => onNavigate && onNavigate('minha-conta-profissional')}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-emerald-100 hover:bg-white/10 hover:text-white rounded-xl text-sm font-medium transition cursor-pointer"
               >
                 <UserCheck className="w-4 h-4" />
@@ -140,8 +215,7 @@ export default function Pacientes({
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
-        
-        {/* CABEÇALHO PADRÃO (Com Voltar e Título Centralizado) */}
+        {/* CABEÇALHO PADRÃO */}
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
             type="button"
@@ -161,15 +235,14 @@ export default function Pacientes({
 
         {/* Conteúdo Centralizado */}
         <main className="flex-1 w-full max-w-5xl mx-auto px-5 md:px-10 py-6 md:py-8 space-y-4">
-          
           {/* Abas de Filtro: Ativos e Inativos */}
           <div className="bg-white p-1.5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-2 gap-1">
             <button
               type="button"
               onClick={() => setAbaAtiva('ativos')}
               className={`py-2.5 text-xs md:text-sm font-bold rounded-xl transition cursor-pointer ${
-                abaAtiva === 'ativos' 
-                  ? 'bg-[#1b5e3a] text-white shadow-sm' 
+                abaAtiva === 'ativos'
+                  ? 'bg-[#1b5e3a] text-white shadow-sm'
                   : 'text-gray-500 hover:bg-gray-50'
               }`}
             >
@@ -179,8 +252,8 @@ export default function Pacientes({
               type="button"
               onClick={() => setAbaAtiva('inativos')}
               className={`py-2.5 text-xs md:text-sm font-bold rounded-xl transition cursor-pointer ${
-                abaAtiva === 'inativos' 
-                  ? 'bg-[#1b5e3a] text-white shadow-sm' 
+                abaAtiva === 'inativos'
+                  ? 'bg-[#1b5e3a] text-white shadow-sm'
                   : 'text-gray-500 hover:bg-gray-50'
               }`}
             >
@@ -201,7 +274,7 @@ export default function Pacientes({
           {/* Barra de Pesquisa */}
           <div className="relative">
             <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
-            <input 
+            <input
               type="text"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -212,7 +285,11 @@ export default function Pacientes({
 
           {/* Lista de Cartões de Pacientes */}
           <div className="space-y-3">
-            {pacientesFiltrados.length === 0 ? (
+            {carregando ? (
+              <div className="bg-white p-10 rounded-2xl border border-gray-100 text-center text-xs md:text-sm text-gray-400 shadow-sm">
+                Carregando pacientes...
+              </div>
+            ) : pacientesFiltrados.length === 0 ? (
               <div className="bg-white p-10 rounded-2xl border border-gray-100 text-center space-y-1 shadow-sm">
                 <p className="text-sm font-semibold text-gray-600">
                   {abaAtiva === 'ativos'
@@ -225,21 +302,21 @@ export default function Pacientes({
               </div>
             ) : (
               pacientesFiltrados.map((paciente) => (
-                <div 
+                <div
                   key={paciente.id}
                   onClick={() => onSelectPatient && onSelectPatient(paciente)}
                   className="bg-white p-4 md:p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:border-[#1b5e3a]/40 transition group cursor-pointer"
                 >
                   <div className="flex items-center gap-4 flex-1">
-                    {paciente.foto || paciente.avatar ? (
-                      <img 
-                        src={paciente.foto || paciente.avatar} 
-                        alt={paciente.nome} 
+                    {paciente.foto ? (
+                      <img
+                        src={paciente.foto}
+                        alt={paciente.nome}
                         className="w-12 h-12 md:w-14 md:h-14 rounded-full object-cover border border-gray-100 shrink-0"
                       />
                     ) : (
                       <div className="w-12 h-12 md:w-14 md:h-14 rounded-full bg-emerald-50 text-[#1b5e3a] font-bold text-base flex items-center justify-center shrink-0">
-                        {paciente.nome.charAt(0)}
+                        {(paciente.nome || 'P').charAt(0).toUpperCase()}
                       </div>
                     )}
                     <div>
@@ -247,7 +324,10 @@ export default function Pacientes({
                         {paciente.nome}
                       </h2>
                       <p className="text-[11px] md:text-xs text-gray-500 mt-0.5">
-                        {paciente.idade} anos {paciente.escolaridade ? `• ${paciente.escolaridade}` : ''}
+                        {paciente.idade !== '' ? `${paciente.idade} anos` : ''}
+                        {paciente.escolaridade
+                          ? `${paciente.idade !== '' ? ' • ' : ''}${paciente.escolaridade}`
+                          : ''}
                       </p>
                       {paciente.ultimaConsulta && (
                         <span className="inline-block mt-1.5 text-[10px] font-medium text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md">

@@ -1,27 +1,23 @@
 import React, { useState } from 'react';
-import { 
-  Calendar, 
+import {
+  Calendar,
   CalendarPlus,
-  Users, 
-  ArrowLeft, 
-  UserPlus, 
+  Users,
+  ArrowLeft,
+  UserPlus,
   UserCheck,
   LayoutDashboard,
   Settings,
   ExternalLink,
-  Mail, 
-  CreditCard, 
-  Phone, 
-  AtSign 
+  Mail,
+  CreditCard,
+  Phone,
+  AtSign,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
+import { createPatientUser } from './api';
 
-export default function CadastrarPaciente({ 
-  onNavigate, 
-  onSavePatient, 
-  userName = 'Dra. Maria Souza', 
-  profilePic = null 
-}) {
+export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
   const [nome, setNome] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -31,6 +27,8 @@ export default function CadastrarPaciente({
   const [escolaridade, setEscolaridade] = useState('');
   const [categoria, setCategoria] = useState('meus');
   const [observacoes, setObservacoes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [erro, setErro] = useState('');
 
   const handleCpfChange = (e) => {
     let valor = e.target.value.replace(/\D/g, '');
@@ -60,28 +58,51 @@ export default function CadastrarPaciente({
     setTelefone(valor);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    
-    const novoPaciente = {
-      id: Date.now(),
-      nome,
-      username,
-      email,
-      telefone,
-      cpf,
-      idade: Number(idade),
-      escolaridade,
-      categoria,
-      foto: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
-      observacoes
-    };
+    setErro('');
+    setSaving(true);
 
-    if (onSavePatient) {
-      onSavePatient(novoPaciente);
+    try {
+      const criado = await createPatientUser({
+        full_name: nome.trim(),
+        username: username.trim(),
+        email: email.trim().toLowerCase(),
+        phone: telefone.replace(/\D/g, ''),
+        cpf: cpf.replace(/\D/g, ''),
+        age: Number(idade),
+        education_level: escolaridade.trim() || null,
+        category: categoria,
+        notes: observacoes.trim() || null,
+        role: 'client',
+      });
+
+      const pacienteFormatado = {
+        id: criado?.id || Date.now(),
+        nome: criado?.full_name || nome.trim(),
+        username: criado?.username || username.trim(),
+        email: criado?.email || email.trim(),
+        telefone: criado?.phone || telefone,
+        cpf: criado?.cpf || cpf,
+        idade: criado?.age ?? Number(idade),
+        escolaridade: criado?.education_level || escolaridade,
+        categoria: criado?.category || categoria,
+        foto:
+          criado?.photo_url ||
+          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
+        observacoes: criado?.notes ?? observacoes,
+      };
+
+      if (onSavePatient) {
+        onSavePatient(pacienteFormatado);
+      }
+
+      onNavigate && onNavigate('pacientes');
+    } catch (err) {
+      setErro(err.message || 'Não foi possível cadastrar o paciente.');
+    } finally {
+      setSaving(false);
     }
-
-    onNavigate && onNavigate('pacientes');
   };
 
   const abrirGoogleAgenda = () => {
@@ -89,12 +110,14 @@ export default function CadastrarPaciente({
   };
 
   return (
-    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
-
+    <div
+      className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate"
+      translate="no"
+    >
       {/* SIDEBAR DESKTOP */}
       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
         <div className="space-y-6">
-          <div 
+          <div
             onClick={() => onNavigate && onNavigate('dashboard-profissional')}
             className="flex items-center gap-3 px-2 cursor-pointer"
           >
@@ -159,7 +182,7 @@ export default function CadastrarPaciente({
             <div className="pt-3 mt-3 border-t border-white/10 space-y-1">
               <button
                 type="button"
-                onClick={() => onNavigate && onNavigate('minha-conta')}
+                onClick={() => onNavigate && onNavigate('minha-conta-profissional')}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-emerald-100 hover:bg-white/10 hover:text-white rounded-xl text-sm font-medium transition cursor-pointer"
               >
                 <UserCheck className="w-4 h-4" />
@@ -168,7 +191,7 @@ export default function CadastrarPaciente({
 
               <button
                 type="button"
-                onClick={() => onNavigate && onNavigate('configuracoes')}
+                onClick={() => onNavigate && onNavigate('configuracoes-profissional')}
                 className="w-full flex items-center gap-3 px-4 py-2.5 text-emerald-100 hover:bg-white/10 hover:text-white rounded-xl text-sm font-medium transition cursor-pointer"
               >
                 <Settings className="w-4 h-4" />
@@ -185,8 +208,7 @@ export default function CadastrarPaciente({
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
-        
-        {/* CABEÇALHO PADRÃO (Com Voltar e Título Centralizado) */}
+        {/* CABEÇALHO PADRÃO */}
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
             type="button"
@@ -207,13 +229,18 @@ export default function CadastrarPaciente({
         {/* Conteúdo do Formulário */}
         <main className="flex-1 w-full max-w-4xl mx-auto px-5 md:px-10 py-6 md:py-8">
           <form onSubmit={handleSubmit} className="space-y-5">
-            
+            {erro && (
+              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs md:text-sm font-semibold">
+                {erro}
+              </div>
+            )}
+
             <div className="bg-white p-5 md:p-8 rounded-2xl border border-gray-100 shadow-sm space-y-5">
               <div>
                 <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                   Nome Completo do Paciente *
                 </label>
-                <input 
+                <input
                   type="text"
                   required
                   value={nome}
@@ -230,7 +257,7 @@ export default function CadastrarPaciente({
                   </label>
                   <div className="relative">
                     <AtSign className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input 
+                    <input
                       type="text"
                       required
                       value={username}
@@ -247,7 +274,7 @@ export default function CadastrarPaciente({
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input 
+                    <input
                       type="email"
                       required
                       value={email}
@@ -270,7 +297,7 @@ export default function CadastrarPaciente({
                   </label>
                   <div className="relative">
                     <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input 
+                    <input
                       type="tel"
                       inputMode="numeric"
                       required
@@ -289,7 +316,7 @@ export default function CadastrarPaciente({
                   </label>
                   <div className="relative">
                     <CreditCard className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input 
+                    <input
                       type="text"
                       inputMode="numeric"
                       required
@@ -308,7 +335,7 @@ export default function CadastrarPaciente({
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Idade (Anos) *
                   </label>
-                  <input 
+                  <input
                     type="number"
                     required
                     min="1"
@@ -324,7 +351,7 @@ export default function CadastrarPaciente({
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Escolaridade
                   </label>
-                  <input 
+                  <input
                     type="text"
                     value={escolaridade}
                     onChange={(e) => setEscolaridade(e.target.value)}
@@ -352,7 +379,7 @@ export default function CadastrarPaciente({
                 <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                   Observações Iniciais / Queixa Principal
                 </label>
-                <textarea 
+                <textarea
                   rows="3"
                   value={observacoes}
                   onChange={(e) => setObservacoes(e.target.value)}
@@ -372,13 +399,13 @@ export default function CadastrarPaciente({
               </button>
               <button
                 type="submit"
-                className="px-8 py-3.5 bg-[#1b5e3a] text-white font-bold text-xs md:text-sm rounded-2xl hover:bg-[#14472c] transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                disabled={saving}
+                className="px-8 py-3.5 bg-[#1b5e3a] text-white font-bold text-xs md:text-sm rounded-2xl hover:bg-[#14472c] disabled:opacity-60 transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" />
-                Salvar e Liberar Acesso
+                {saving ? 'Salvando...' : 'Salvar e Liberar Acesso'}
               </button>
             </div>
-
           </form>
         </main>
       </div>
