@@ -38,7 +38,7 @@ export default function EsqueciSenha({ onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-ivory flex flex-col justify-center px-4 py-8">
+    <div className="min-h-app bg-ivory flex flex-col justify-center px-4 py-8">
       <div className="max-w-md mx-auto w-full bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 space-y-6">
         
         {/* ETAPA 1: INSERIR E-MAIL */}
@@ -77,7 +77,7 @@ export default function EsqueciSenha({ onNavigate }) {
               <button 
                 type="button"
                 onClick={() => onNavigate('login')}
-                className="text-[#1b5e3a] font-semibold hover:underline"
+                className="tap-area text-[#1b5e3a] font-semibold hover:underline"
               >
                 Voltar para o login
               </button>

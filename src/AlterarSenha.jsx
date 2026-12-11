@@ -38,7 +38,7 @@ export default function AlterarSenha({ onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-ivory flex flex-col justify-center items-center px-4 py-8">
+    <div className="min-h-app bg-ivory flex flex-col justify-center items-center px-4 py-8">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-sm p-8 border border-gray-100">
         
         {sucesso ? (
@@ -136,7 +136,7 @@ export default function AlterarSenha({ onNavigate }) {
               <button 
                 type="button" 
                 onClick={() => onNavigate('minha-conta')} 
-                className="text-xs text-gray-500 hover:text-[#1b5e3a] font-semibold cursor-pointer"
+                className="tap-area text-xs text-gray-500 hover:text-[#1b5e3a] font-semibold cursor-pointer"
               >
                 ← Voltar para Minha Conta
               </button>

@@ -18,7 +18,7 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
 
   return (
     <div 
-      className="min-h-screen w-full flex flex-col justify-end lg:justify-center items-center relative overflow-hidden notranslate bg-cover bg-center bg-no-repeat bg-fixed p-0 lg:px-4 lg:py-8" 
+      className="min-h-app w-full flex flex-col justify-end lg:justify-center items-center relative overflow-hidden notranslate bg-cover bg-center bg-no-repeat bg-fixed p-0 lg:px-4 lg:py-8" 
       style={{ backgroundImage: `url(${folhaLoginImg})` }}
       translate="no"
     >
@@ -126,7 +126,7 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
                 <button 
                   type="button" 
                   onClick={() => onNavigate && onNavigate('esqueci-senha')} 
-                  className="text-xs text-[#1b5e3a] hover:underline font-medium bg-transparent border-none cursor-pointer p-0"
+                  className="text-xs text-[#1b5e3a] hover:underline font-medium bg-transparent border-none cursor-pointer p-0 py-2 -my-1.5"
                 >
                   Esqueci minha senha
                 </button>
@@ -148,7 +148,7 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
               <button 
                 type="button"
                 onClick={() => onSwitchToRegister && onSwitchToRegister()} 
-                className="text-[#1b5e3a] font-semibold hover:underline bg-transparent border-none cursor-pointer p-0"
+                className="tap-area text-[#1b5e3a] font-semibold hover:underline bg-transparent border-none cursor-pointer p-0"
               >
                 Ativar sua conta
               </button>

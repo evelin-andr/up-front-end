@@ -292,7 +292,7 @@ export default function App() {
   };
 
   return (
-    <div className="font-sans bg-[#FAF3EC] min-h-screen text-gray-800 notranslate" translate="no">
+    <div className="font-sans bg-[#FAF3EC] min-h-app text-gray-800 notranslate" translate="no">
       {renderScreen()}
     </div>
   );

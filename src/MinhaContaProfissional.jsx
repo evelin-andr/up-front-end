@@ -35,7 +35,7 @@ export default function MinhaContaProfissional({ userName, setUserName, profileP
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col w-full notranslate" translate="no">
+    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col w-full notranslate" translate="no">
       
       {/* Cabeçalho */}
       <header className="bg-white border-b border-gray-100 px-6 md:px-12 py-4 shadow-sm sticky top-0 z-10">
@@ -43,7 +43,7 @@ export default function MinhaContaProfissional({ userName, setUserName, profileP
           <button 
             type="button"
             onClick={() => onNavigate('dashboard-profissional')}
-            className="flex items-center text-xs md:text-sm font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+            className="tap-area flex items-center text-xs md:text-sm font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -125,7 +125,7 @@ export default function MinhaContaProfissional({ userName, setUserName, profileP
                   <button 
                     type="button"
                     onClick={() => setIsEditing(true)}
-                    className="text-xs md:text-sm font-bold text-[#1b5e3a] hover:underline cursor-pointer"
+                    className="tap-area text-xs md:text-sm font-bold text-[#1b5e3a] hover:underline cursor-pointer"
                   >
                     Editar
                   </button>

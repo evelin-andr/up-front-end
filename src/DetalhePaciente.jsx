@@ -63,9 +63,9 @@ export default function DetalhePaciente({ patient, onNavigate, onUpdatePatient, 
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col justify-between w-full notranslate" translate="no">
+    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col justify-between w-full notranslate" translate="no">
       {/* Container Principal */}
-      <div className="w-full min-h-screen bg-[#FAF3EC] flex flex-col justify-between relative overflow-x-hidden pb-20 md:pb-8">
+      <div className="w-full min-h-app bg-[#FAF3EC] flex flex-col justify-between relative overflow-x-hidden pb-20 md:pb-8">
         
         {/* Header Fixo (Foto de perfil removida) */}
         <header className="bg-white px-6 md:px-12 py-4 border-b border-gray-100 flex items-center justify-between sticky top-0 z-10 shadow-sm">

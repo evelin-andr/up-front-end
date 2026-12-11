@@ -18,7 +18,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
   };
 
   return (
-    <div className="min-h-screen bg-ivory flex flex-col justify-between w-full notranslate" translate="no">
+    <div className="min-h-app bg-ivory flex flex-col justify-between w-full notranslate" translate="no">
       
       {/* CABEÇALHO DO PROFISSIONAL (Sem menus flutuantes) */}
       <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shadow-sm">
@@ -39,7 +39,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
       </header>
 
       {/* Conteúdo Principal do Dashboard */}
-      <main className="flex-1 p-6 md:p-10 pb-24 md:pb-10">
+      <main className="flex-1 p-6 md:p-10 pb-24">
         <div className="max-w-4xl mx-auto space-y-8">
           
           {/* Boas-vindas */}
@@ -94,7 +94,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
               <div className="mt-6 pt-4 border-t border-gray-50 flex justify-end">
                 <button 
                   onClick={() => onNavigate && onNavigate('dependentes')}
-                  className="text-xs text-[#1b5e3a] font-semibold hover:underline cursor-pointer"
+                  className="tap-area text-xs text-[#1b5e3a] font-semibold hover:underline cursor-pointer"
                 >
                   Vizualizar dependentes &rarr;
                 </button>
@@ -107,11 +107,11 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
       </main>
 
       {/* NAVEGAÇÃO INFERIOR MOBILE */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
+      <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('dashboard')}
-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <LayoutDashboard className="w-5 h-5" />
           <span className="text-[10px] font-bold">Início</span>
@@ -120,7 +120,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('agendamentos')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Calendar className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Agendamentos</span>
@@ -129,7 +129,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('dependentes')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Users className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Dependentes</span>
@@ -138,7 +138,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('minha-conta')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <UserCheck className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Conta</span>

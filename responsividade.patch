@@ -1,0 +1,887 @@
+diff --git a/index.html b/index.html
+index 61069d5..e6e205a 100644
+--- a/index.html
++++ b/index.html
+@@ -3,7 +3,7 @@
+   <head>
+     <meta charset="UTF-8" />
+     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
++    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+     <meta name="google" content="notranslate">
+     <title>frontend</title>
+     <link rel="preconnect" href="https://fonts.googleapis.com">
+diff --git a/src/Agendamentos.jsx b/src/Agendamentos.jsx
+index d0bc13b..11a89c8 100644
+--- a/src/Agendamentos.jsx
++++ b/src/Agendamentos.jsx
+@@ -35,7 +35,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+   });
+ 
+   return (
+-    <div className="min-h-screen bg-ivory flex flex-col relative justify-between">
++    <div className="min-h-app bg-ivory flex flex-col relative justify-between">
+       
+       <div>
+         {/* Cabeçalho */}
+@@ -44,7 +44,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+             <button 
+               type="button"
+               onClick={() => onNavigate('dashboard')}
+-              className="flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
++              className="tap-area flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+             >
+               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+@@ -61,14 +61,14 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+         {/* Conteúdo Principal (com espaçamento inferior para a navbar mobile) */}
+         <main className="px-4 py-8 max-w-md mx-auto w-full space-y-6 pb-24">
+           
+-          <div className="flex justify-between items-center">
+-            <div>
++          <div className="flex justify-between items-center gap-3">
++            <div className="min-w-0">
+               <h1 className="text-2xl font-bold text-gray-900">Meus Agendamentos</h1>
+               <p className="text-xs text-gray-500 mt-0.5">Consulte ou marque novas consultas.</p>
+             </div>
+             <button 
+               onClick={() => onNavigate('selecionar-consulta')}
+-              className="px-4 py-2.5 bg-[#1b5e3a] text-white text-xs font-semibold rounded-xl hover:opacity-90 transition shadow-sm whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
++              className="px-4 py-2.5 bg-[#1b5e3a] text-white text-xs font-semibold rounded-xl hover:opacity-90 transition shadow-sm whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer"
+             >
+               + Nova Consulta
+             </button>
+@@ -148,7 +148,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+                     {item.status === 'Confirmado' && (
+                       <button 
+                         onClick={() => handleAbrirModalCancelar(item)}
+-                        className="font-bold text-red-600 hover:underline cursor-pointer"
++                        className="tap-area font-bold text-red-600 hover:underline cursor-pointer"
+                       >
+                         Cancelar
+                       </button>
+@@ -163,11 +163,11 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+       </div>
+ 
+       {/* NAVEGAÇÃO INFERIOR MOBILE (Ativa e destacando "Agendamentos") */}
+-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
++      <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dashboard')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <LayoutDashboard className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Início</span>
+@@ -176,7 +176,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('agendamentos')}
+-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Calendar className="w-5 h-5" />
+           <span className="text-[10px] font-bold">Agendamentos</span>
+@@ -185,7 +185,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dependentes')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Users className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Dependentes</span>
+@@ -194,7 +194,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('minha-conta')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <UserCheck className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Conta</span>
+diff --git a/src/AlterarSenha.jsx b/src/AlterarSenha.jsx
+index 54e5154..490ac2e 100644
+--- a/src/AlterarSenha.jsx
++++ b/src/AlterarSenha.jsx
+@@ -38,7 +38,7 @@ export default function AlterarSenha({ onNavigate }) {
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-ivory flex flex-col justify-center items-center px-4 py-8">
++    <div className="min-h-app bg-ivory flex flex-col justify-center items-center px-4 py-8">
+       <div className="max-w-md w-full bg-white rounded-2xl shadow-sm p-8 border border-gray-100">
+         
+         {sucesso ? (
+@@ -136,7 +136,7 @@ export default function AlterarSenha({ onNavigate }) {
+               <button 
+                 type="button" 
+                 onClick={() => onNavigate('minha-conta')} 
+-                className="text-xs text-gray-500 hover:text-[#1b5e3a] font-semibold cursor-pointer"
++                className="tap-area text-xs text-gray-500 hover:text-[#1b5e3a] font-semibold cursor-pointer"
+               >
+                 ← Voltar para Minha Conta
+               </button>
+diff --git a/src/App.jsx b/src/App.jsx
+index ac13612..1d4f951 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -292,7 +292,7 @@ export default function App() {
+   };
+ 
+   return (
+-    <div className="font-sans bg-[#FAF3EC] min-h-screen text-gray-800 notranslate" translate="no">
++    <div className="font-sans bg-[#FAF3EC] min-h-app text-gray-800 notranslate" translate="no">
+       {renderScreen()}
+     </div>
+   );
+diff --git a/src/CadastrarPaciente.jsx b/src/CadastrarPaciente.jsx
+index e4d84a8..cdb5edd 100644
+--- a/src/CadastrarPaciente.jsx
++++ b/src/CadastrarPaciente.jsx
+@@ -89,7 +89,7 @@ export default function CadastrarPaciente({
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+ 
+       {/* SIDEBAR DESKTOP */}
+       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
+@@ -184,14 +184,14 @@ export default function CadastrarPaciente({
+       </aside>
+ 
+       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
+-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-12">
++      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
+         
+         {/* CABEÇALHO PADRÃO (Com Voltar e Título Centralizado) */}
+         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
+           <button
+             type="button"
+             onClick={() => onNavigate && onNavigate('pacientes')}
+-            className="flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
++            className="tap-area flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
+           >
+             <ArrowLeft className="w-4 h-4" />
+             <span>Voltar</span>
+@@ -223,7 +223,7 @@ export default function CadastrarPaciente({
+                 />
+               </div>
+ 
+-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
++              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-4">
+                 <div>
+                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
+                     Nome de Utilizador *
+@@ -263,7 +263,7 @@ export default function CadastrarPaciente({
+                 O paciente utilizará este e-mail para entrar no aplicativo e visualizar sua agenda.
+               </p>
+ 
+-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
++              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-4">
+                 <div>
+                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
+                     Telefone / WhatsApp *
+@@ -303,7 +303,7 @@ export default function CadastrarPaciente({
+                 </div>
+               </div>
+ 
+-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
++              <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3 gap-4">
+                 <div>
+                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
+                     Idade (Anos) *
+diff --git a/src/ConfiguracoesProfissional.jsx b/src/ConfiguracoesProfissional.jsx
+index 14d2a17..df0c026 100644
+--- a/src/ConfiguracoesProfissional.jsx
++++ b/src/ConfiguracoesProfissional.jsx
+@@ -82,7 +82,7 @@ export default function ConfiguracoesProfissional({
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+ 
+       {/* SIDEBAR DESKTOP */}
+       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
+@@ -170,14 +170,14 @@ export default function ConfiguracoesProfissional({
+       </aside>
+ 
+       {/* ÁREA PRINCIPAL */}
+-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-24 md:pb-10">
++      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-24 md:pb-10">
+ 
+         {/* CABEÇALHO */}
+         <header className="bg-white border-b border-gray-100 px-4 md:px-10 py-4 sticky top-0 z-10 shadow-sm flex items-center justify-between">
+           <button
+             type="button"
+             onClick={() => onNavigate && onNavigate('dashboard-profissional')}
+-            className="flex items-center gap-1.5 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
++            className="tap-area flex items-center gap-1.5 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
+           >
+             <ArrowLeft className="w-4 h-4" />
+             <span>Voltar</span>
+@@ -358,11 +358,11 @@ export default function ConfiguracoesProfissional({
+       </div>
+ 
+       {/* NAVEGAÇÃO INFERIOR MOBILE */}
+-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
++      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dashboard-profissional')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <LayoutDashboard className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Início</span>
+@@ -371,7 +371,7 @@ export default function ConfiguracoesProfissional({
+         <button
+           type="button"
+           onClick={abrirGoogleAgenda}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Calendar className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Agenda</span>
+@@ -380,7 +380,7 @@ export default function ConfiguracoesProfissional({
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('marcar-consulta-profissional')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <CalendarPlus className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Marcar</span>
+@@ -389,7 +389,7 @@ export default function ConfiguracoesProfissional({
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('pacientes')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Users className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Pacientes</span>
+@@ -398,7 +398,7 @@ export default function ConfiguracoesProfissional({
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('minha-conta')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <UserCheck className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Conta</span>
+diff --git a/src/Dashboard.jsx b/src/Dashboard.jsx
+index b59bafa..ab1997a 100644
+--- a/src/Dashboard.jsx
++++ b/src/Dashboard.jsx
+@@ -18,7 +18,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-ivory flex flex-col justify-between w-full notranslate" translate="no">
++    <div className="min-h-app bg-ivory flex flex-col justify-between w-full notranslate" translate="no">
+       
+       {/* CABEÇALHO DO PROFISSIONAL (Sem menus flutuantes) */}
+       <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shadow-sm">
+@@ -39,7 +39,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
+       </header>
+ 
+       {/* Conteúdo Principal do Dashboard */}
+-      <main className="flex-1 p-6 md:p-10 pb-24 md:pb-10">
++      <main className="flex-1 p-6 md:p-10 pb-24">
+         <div className="max-w-4xl mx-auto space-y-8">
+           
+           {/* Boas-vindas */}
+@@ -94,7 +94,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
+               <div className="mt-6 pt-4 border-t border-gray-50 flex justify-end">
+                 <button 
+                   onClick={() => onNavigate && onNavigate('dependentes')}
+-                  className="text-xs text-[#1b5e3a] font-semibold hover:underline cursor-pointer"
++                  className="tap-area text-xs text-[#1b5e3a] font-semibold hover:underline cursor-pointer"
+                 >
+                   Vizualizar dependentes &rarr;
+                 </button>
+@@ -107,11 +107,11 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
+       </main>
+ 
+       {/* NAVEGAÇÃO INFERIOR MOBILE */}
+-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
++      <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dashboard')}
+-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <LayoutDashboard className="w-5 h-5" />
+           <span className="text-[10px] font-bold">Início</span>
+@@ -120,7 +120,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('agendamentos')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Calendar className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Agendamentos</span>
+@@ -129,7 +129,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dependentes')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Users className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Dependentes</span>
+@@ -138,7 +138,7 @@ export default function Dashboard({ userName = "Maria Souza", profilePic, onNavi
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('minha-conta')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <UserCheck className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Conta</span>
+diff --git a/src/DashboardProfissional.jsx b/src/DashboardProfissional.jsx
+index 6ad7681..e779a5c 100644
+--- a/src/DashboardProfissional.jsx
++++ b/src/DashboardProfissional.jsx
+@@ -134,7 +134,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+   ];
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+ 
+       {/* SIDEBAR DESKTOP (Forest Green) */}
+       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
+@@ -235,7 +235,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+       </aside>
+ 
+       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
+-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-24 md:pb-8">
++      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-24 md:pb-8">
+ 
+         {/* Cabeçalho Superior */}
+         <header className="bg-white border-b border-gray-100 px-5 md:px-10 py-4 sticky top-0 z-10 shadow-sm">
+@@ -325,14 +325,14 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+                     key={consulta.id}
+                     className="bg-white text-gray-800 p-3 rounded-xl shadow-sm flex items-center justify-between gap-2"
+                   >
+-                    <div className="flex items-center gap-2.5">
+-                      <span className="text-xs font-bold text-[#1b5e3a] bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-100">
++                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
++                      <span className="shrink-0 text-xs font-bold text-[#1b5e3a] bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-100">
+                         {consulta.horario}
+                       </span>
+-                      <div>
++                      <div className="min-w-0">
+                         <h3 className="text-xs font-bold text-gray-900">{consulta.nome} ({consulta.idade} anos)</h3>
+                         <p className="text-[10px] text-gray-500">{consulta.detalhe}</p>
+-                        <div className="flex items-center gap-2 mt-1">
++                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
+                           <span className="text-[10px] text-gray-600 bg-gray-100 px-2 py-0.5 rounded flex items-center gap-1">
+                             {consulta.modalidade.includes('Online') ? <Video className="w-3 h-3 text-blue-600" /> : <MapPin className="w-3 h-3 text-emerald-600" />}
+                             {consulta.modalidade}
+@@ -347,7 +347,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+                     <button 
+                       type="button"
+                       onClick={() => onNavigate && onNavigate('pacientes')}
+-                      className="text-[11px] font-bold text-[#1b5e3a] hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
++                      className="tap-area text-[11px] font-bold text-[#1b5e3a] hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
+                     >
+                       Prontuário <ChevronRight className="w-3.5 h-3.5" />
+                     </button>
+@@ -525,11 +525,11 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+       </div>
+ 
+       {/* NAVEGAÇÃO INFERIOR MOBILE */}
+-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
++      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dashboard-profissional')}
+-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <LayoutDashboard className="w-5 h-5" />
+           <span className="text-[10px] font-bold">Início</span>
+@@ -537,7 +537,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+         <button
+           type="button"
+           onClick={abrirGoogleAgenda}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Calendar className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Agenda</span>
+@@ -545,7 +545,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('marcar-consulta-profissional')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <CalendarPlus className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Marcar</span>
+@@ -553,7 +553,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('pacientes')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Users className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Pacientes</span>
+@@ -561,7 +561,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('minha-conta-profissional')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <UserCheck className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Conta</span>
+diff --git a/src/Dependentes.jsx b/src/Dependentes.jsx
+index 96c4e9d..fa8b077 100644
+--- a/src/Dependentes.jsx
++++ b/src/Dependentes.jsx
+@@ -73,7 +73,7 @@ export default function Dependentes({ onNavigate }) {
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-ivory flex flex-col relative justify-between">
++    <div className="min-h-app bg-ivory flex flex-col relative justify-between">
+       
+       <div>
+         {/* Cabeçalho */}
+@@ -82,7 +82,7 @@ export default function Dependentes({ onNavigate }) {
+             <button 
+               type="button"
+               onClick={() => onNavigate('dashboard')}
+-              className="flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
++              className="tap-area flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+             >
+               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+@@ -207,7 +207,7 @@ export default function Dependentes({ onNavigate }) {
+                     </div>
+                     <button 
+                       onClick={() => setDependenteParaExcluir(item)}
+-                      className="text-xs font-bold text-red-600 hover:underline p-1 cursor-pointer"
++                      className="tap-area text-xs font-bold text-red-600 hover:underline p-1 cursor-pointer"
+                     >
+                       Excluir
+                     </button>
+@@ -226,11 +226,11 @@ export default function Dependentes({ onNavigate }) {
+       </div>
+ 
+       {/* NAVEGAÇÃO INFERIOR MOBILE (Ativa e destacando "Dependentes") */}
+-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
++      <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dashboard')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <LayoutDashboard className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Início</span>
+@@ -239,7 +239,7 @@ export default function Dependentes({ onNavigate }) {
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('agendamentos')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Calendar className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Agendamentos</span>
+@@ -248,7 +248,7 @@ export default function Dependentes({ onNavigate }) {
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dependentes')}
+-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Users className="w-5 h-5" />
+           <span className="text-[10px] font-bold">Dependentes</span>
+@@ -257,7 +257,7 @@ export default function Dependentes({ onNavigate }) {
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('minha-conta')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <UserCheck className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Conta</span>
+diff --git a/src/DetalhePaciente.jsx b/src/DetalhePaciente.jsx
+index 31d4377..1627f0f 100644
+--- a/src/DetalhePaciente.jsx
++++ b/src/DetalhePaciente.jsx
+@@ -63,9 +63,9 @@ export default function DetalhePaciente({ patient, onNavigate, onUpdatePatient,
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col justify-between w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col justify-between w-full notranslate" translate="no">
+       {/* Container Principal */}
+-      <div className="w-full min-h-screen bg-[#FAF3EC] flex flex-col justify-between relative overflow-x-hidden pb-20 md:pb-8">
++      <div className="w-full min-h-app bg-[#FAF3EC] flex flex-col justify-between relative overflow-x-hidden pb-20 md:pb-8">
+         
+         {/* Header Fixo (Foto de perfil removida) */}
+         <header className="bg-white px-6 md:px-12 py-4 border-b border-gray-100 flex items-center justify-between sticky top-0 z-10 shadow-sm">
+diff --git a/src/EsqueciSenha.jsx b/src/EsqueciSenha.jsx
+index 514ff7d..5309c38 100644
+--- a/src/EsqueciSenha.jsx
++++ b/src/EsqueciSenha.jsx
+@@ -38,7 +38,7 @@ export default function EsqueciSenha({ onNavigate }) {
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-ivory flex flex-col justify-center px-4 py-8">
++    <div className="min-h-app bg-ivory flex flex-col justify-center px-4 py-8">
+       <div className="max-w-md mx-auto w-full bg-white p-6 sm:p-8 rounded-3xl shadow-sm border border-gray-100 space-y-6">
+         
+         {/* ETAPA 1: INSERIR E-MAIL */}
+@@ -77,7 +77,7 @@ export default function EsqueciSenha({ onNavigate }) {
+               <button 
+                 type="button"
+                 onClick={() => onNavigate('login')}
+-                className="text-[#1b5e3a] font-semibold hover:underline"
++                className="tap-area text-[#1b5e3a] font-semibold hover:underline"
+               >
+                 Voltar para o login
+               </button>
+diff --git a/src/Login.jsx b/src/Login.jsx
+index b68cb4a..7a76157 100644
+--- a/src/Login.jsx
++++ b/src/Login.jsx
+@@ -18,7 +18,7 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
+ 
+   return (
+     <div 
+-      className="min-h-screen w-full flex flex-col justify-end lg:justify-center items-center relative overflow-hidden notranslate bg-cover bg-center bg-no-repeat bg-fixed p-0 lg:px-4 lg:py-8" 
++      className="min-h-app w-full flex flex-col justify-end lg:justify-center items-center relative overflow-hidden notranslate bg-cover bg-center bg-no-repeat bg-fixed p-0 lg:px-4 lg:py-8" 
+       style={{ backgroundImage: `url(${folhaLoginImg})` }}
+       translate="no"
+     >
+@@ -126,7 +126,7 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
+                 <button 
+                   type="button" 
+                   onClick={() => onNavigate && onNavigate('esqueci-senha')} 
+-                  className="text-xs text-[#1b5e3a] hover:underline font-medium bg-transparent border-none cursor-pointer p-0"
++                  className="text-xs text-[#1b5e3a] hover:underline font-medium bg-transparent border-none cursor-pointer p-0 py-2 -my-1.5"
+                 >
+                   Esqueci minha senha
+                 </button>
+@@ -148,7 +148,7 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
+               <button 
+                 type="button"
+                 onClick={() => onSwitchToRegister && onSwitchToRegister()} 
+-                className="text-[#1b5e3a] font-semibold hover:underline bg-transparent border-none cursor-pointer p-0"
++                className="tap-area text-[#1b5e3a] font-semibold hover:underline bg-transparent border-none cursor-pointer p-0"
+               >
+                 Ativar sua conta
+               </button>
+diff --git a/src/MarcarConsultaProfissional.jsx b/src/MarcarConsultaProfissional.jsx
+index 2985927..9db0846 100644
+--- a/src/MarcarConsultaProfissional.jsx
++++ b/src/MarcarConsultaProfissional.jsx
+@@ -91,7 +91,7 @@ export default function MarcarConsultaProfissional({
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+       
+       {/* SIDEBAR DESKTOP */}
+       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
+@@ -179,13 +179,13 @@ export default function MarcarConsultaProfissional({
+       </aside>
+ 
+       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
+-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-12">
++      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
+         
+         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
+           <button
+             type="button"
+             onClick={() => onNavigate && onNavigate('dashboard-profissional')}
+-            className="flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
++            className="tap-area flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
+           >
+             <ArrowLeft className="w-4 h-4" />
+             <span>Voltar</span>
+diff --git a/src/MinhaConta.jsx b/src/MinhaConta.jsx
+index 3f344bb..5a7b6f3 100644
+--- a/src/MinhaConta.jsx
++++ b/src/MinhaConta.jsx
+@@ -35,7 +35,7 @@ export default function MinhaConta({ userName, setUserName, profilePic, setProfi
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col w-full notranslate" translate="no">
+       
+       {/* Cabeçalho */}
+       <header className="bg-white border-b border-gray-100 px-6 md:px-12 py-4 shadow-sm sticky top-0 z-10">
+@@ -43,7 +43,7 @@ export default function MinhaConta({ userName, setUserName, profilePic, setProfi
+           <button 
+             type="button"
+             onClick={() => onNavigate('dashboard')}
+-            className="flex items-center text-xs md:text-sm font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
++            className="tap-area flex items-center text-xs md:text-sm font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+           >
+             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+@@ -125,7 +125,7 @@ export default function MinhaConta({ userName, setUserName, profilePic, setProfi
+                   <button 
+                     type="button"
+                     onClick={() => setIsEditing(true)}
+-                    className="text-xs md:text-sm font-bold text-[#1b5e3a] hover:underline cursor-pointer"
++                    className="tap-area text-xs md:text-sm font-bold text-[#1b5e3a] hover:underline cursor-pointer"
+                   >
+                     Editar
+                   </button>
+diff --git a/src/MinhaContaProfissional.jsx b/src/MinhaContaProfissional.jsx
+index fe742e9..20df3a1 100644
+--- a/src/MinhaContaProfissional.jsx
++++ b/src/MinhaContaProfissional.jsx
+@@ -35,7 +35,7 @@ export default function MinhaContaProfissional({ userName, setUserName, profileP
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col w-full notranslate" translate="no">
+       
+       {/* Cabeçalho */}
+       <header className="bg-white border-b border-gray-100 px-6 md:px-12 py-4 shadow-sm sticky top-0 z-10">
+@@ -43,7 +43,7 @@ export default function MinhaContaProfissional({ userName, setUserName, profileP
+           <button 
+             type="button"
+             onClick={() => onNavigate('dashboard-profissional')}
+-            className="flex items-center text-xs md:text-sm font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
++            className="tap-area flex items-center text-xs md:text-sm font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+           >
+             <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+               <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+@@ -125,7 +125,7 @@ export default function MinhaContaProfissional({ userName, setUserName, profileP
+                   <button 
+                     type="button"
+                     onClick={() => setIsEditing(true)}
+-                    className="text-xs md:text-sm font-bold text-[#1b5e3a] hover:underline cursor-pointer"
++                    className="tap-area text-xs md:text-sm font-bold text-[#1b5e3a] hover:underline cursor-pointer"
+                   >
+                     Editar
+                   </button>
+diff --git a/src/NovoAgendamento.jsx b/src/NovoAgendamento.jsx
+index a60ec11..9319f68 100644
+--- a/src/NovoAgendamento.jsx
++++ b/src/NovoAgendamento.jsx
+@@ -94,7 +94,7 @@ export default function NovoAgendamento({ onNavigate, dadosAgendamento, onAdicio
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-ivory flex flex-col relative justify-between">
++    <div className="min-h-app bg-ivory flex flex-col relative justify-between">
+       
+       <div>
+         {/* Cabeçalho */}
+@@ -103,7 +103,7 @@ export default function NovoAgendamento({ onNavigate, dadosAgendamento, onAdicio
+             <button 
+               type="button"
+               onClick={() => onNavigate('selecionar-consulta')}
+-              className="flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
++              className="tap-area flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+             >
+               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+@@ -142,9 +142,9 @@ export default function NovoAgendamento({ onNavigate, dadosAgendamento, onAdicio
+           <div className="space-y-3">
+             <div className="flex justify-between items-center px-1">
+               <h3 className="text-sm font-bold text-gray-800">Outubro de 2026</h3>
+-              <div className="flex gap-2 text-gray-600">
+-                <button className="p-1 rounded-lg hover:bg-gray-200 transition cursor-pointer">&lsaquo;</button>
+-                <button className="p-1 rounded-lg hover:bg-gray-200 transition cursor-pointer">&rsaquo;</button>
++              <div className="flex text-gray-600 -mr-2">
++                <button aria-label="Mês anterior" className="w-9 h-9 flex items-center justify-center text-lg rounded-lg hover:bg-gray-200 transition cursor-pointer">&lsaquo;</button>
++                <button aria-label="Próximo mês" className="w-9 h-9 flex items-center justify-center text-lg rounded-lg hover:bg-gray-200 transition cursor-pointer">&rsaquo;</button>
+               </div>
+             </div>
+ 
+diff --git a/src/Pacientes.jsx b/src/Pacientes.jsx
+index 4f7419f..e3df6ba 100644
+--- a/src/Pacientes.jsx
++++ b/src/Pacientes.jsx
+@@ -44,7 +44,7 @@ export default function Pacientes({
+   });
+ 
+   return (
+-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
++    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+ 
+       {/* SIDEBAR DESKTOP */}
+       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
+@@ -139,14 +139,14 @@ export default function Pacientes({
+       </aside>
+ 
+       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
+-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-12">
++      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
+         
+         {/* CABEÇALHO PADRÃO (Com Voltar e Título Centralizado) */}
+         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
+           <button
+             type="button"
+             onClick={() => onNavigate && onNavigate('dashboard-profissional')}
+-            className="flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
++            className="tap-area flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
+           >
+             <ArrowLeft className="w-4 h-4" />
+             <span>Voltar</span>
+diff --git a/src/Register.jsx b/src/Register.jsx
+index c229d8b..0d536ad 100644
+--- a/src/Register.jsx
++++ b/src/Register.jsx
+@@ -29,7 +29,7 @@ export default function Register({ onSwitchToLogin }) {
+ 
+   return (
+     <div 
+-      className="min-h-screen w-full flex justify-center items-center relative overflow-hidden notranslate px-4 py-8 bg-cover bg-center bg-no-repeat bg-fixed" 
++      className="min-h-app w-full flex justify-center items-center relative overflow-hidden notranslate px-4 py-8 bg-cover bg-center bg-no-repeat bg-fixed" 
+       style={{ backgroundImage: `url(${folhaLoginImg})` }}
+       translate="no"
+     >
+@@ -145,7 +145,7 @@ export default function Register({ onSwitchToLogin }) {
+               <button
+                 type="button"
+                 onClick={onSwitchToLogin}
+-                className="text-xs font-semibold text-gray-500 hover:text-[#1b5e3a] transition flex items-center justify-center gap-1.5 mx-auto bg-transparent border-none cursor-pointer"
++                className="tap-area text-xs font-semibold text-gray-500 hover:text-[#1b5e3a] transition flex items-center justify-center gap-1.5 mx-auto bg-transparent border-none cursor-pointer"
+               >
+                 <ArrowLeft className="w-3.5 h-3.5" />
+                 Já tem uma conta ativa? Faça login
+diff --git a/src/SelecionarConsulta.jsx b/src/SelecionarConsulta.jsx
+index a6b3006..d8e15a0 100644
+--- a/src/SelecionarConsulta.jsx
++++ b/src/SelecionarConsulta.jsx
+@@ -41,7 +41,7 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento })
+   };
+ 
+   return (
+-    <div className="min-h-screen bg-ivory flex flex-col justify-between relative">
++    <div className="min-h-app bg-ivory flex flex-col justify-between relative">
+       <div>
+         {/* Cabeçalho */}
+         <header className="bg-white border-b border-gray-100 px-4 py-3.5 shadow-sm">
+@@ -49,7 +49,7 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento })
+             <button 
+               type="button"
+               onClick={() => onNavigate('agendamentos')}
+-              className="flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
++              className="tap-area flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+             >
+               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
+                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+@@ -140,11 +140,11 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento })
+       </div>
+ 
+       {/* NAVEGAÇÃO INFERIOR MOBILE */}
+-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
++      <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dashboard')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <LayoutDashboard className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Início</span>
+@@ -153,7 +153,7 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento })
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('agendamentos')}
+-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Calendar className="w-5 h-5" />
+           <span className="text-[10px] font-bold">Agendamentos</span>
+@@ -162,7 +162,7 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento })
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('dependentes')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <Users className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Dependentes</span>
+@@ -171,7 +171,7 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento })
+         <button
+           type="button"
+           onClick={() => onNavigate && onNavigate('minha-conta')}
+-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
++          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+         >
+           <UserCheck className="w-5 h-5" />
+           <span className="text-[10px] font-semibold">Conta</span>
+diff --git a/src/index.css b/src/index.css
+index bd6213e..025c603 100644
+--- a/src/index.css
++++ b/src/index.css
+@@ -1,3 +1,51 @@
+ @tailwind base;
+ @tailwind components;
+-@tailwind utilities;
+\ No newline at end of file
++@tailwind utilities;
++
++/* ------------------------------------------------------------------
++   Responsividade / comportamento mobile
++   ------------------------------------------------------------------ */
++
++/* Áreas seguras (notch, barra de gestos do iPhone, cantos arredondados).
++   Em navegadores comuns e no desktop o valor de env() é 0, então não muda nada.
++   Exige viewport-fit=cover no index.html. */
++body {
++  background-color: #faf3ec; /* mesma cor de fundo do App, preenche a área do notch */
++  padding-top: env(safe-area-inset-top);
++  padding-left: env(safe-area-inset-left);
++  padding-right: env(safe-area-inset-right);
++}
++
++/* O iOS dá zoom automático ao focar em campos com fonte menor que 16px.
++   Em celulares mantemos 16px nos campos para a tela não "pular".
++   !important porque as classes utilitárias (text-xs, text-sm) têm mais especificidade. */
++@media (max-width: 767px) {
++  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
++  select,
++  textarea {
++    font-size: 16px !important;
++  }
++}
++
++@layer utilities {
++  /* Substitui min-h-screen: usa a altura dinâmica da viewport (dvh), que acompanha a barra
++     de endereço do navegador no celular, e já desconta a área segura do topo.
++     A primeira linha é o fallback para navegadores sem suporte a dvh. */
++  .min-h-app {
++    min-height: calc(100vh - env(safe-area-inset-top, 0px));
++    min-height: calc(100dvh - env(safe-area-inset-top, 0px));
++  }
++}
++
++@layer components {
++  /* Amplia a área clicável de links/botões pequenos (~44px de altura) sem alterar o layout.
++     Usar só em elementos que estão no fluxo normal da página (não absolutos). */
++  .tap-area {
++    position: relative;
++  }
++  .tap-area::before {
++    content: '';
++    position: absolute;
++    inset: -12px -10px;
++  }
++}

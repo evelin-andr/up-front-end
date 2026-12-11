@@ -73,7 +73,7 @@ export default function Dependentes({ onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-ivory flex flex-col relative justify-between">
+    <div className="min-h-app bg-ivory flex flex-col relative justify-between">
       
       <div>
         {/* Cabeçalho */}
@@ -82,7 +82,7 @@ export default function Dependentes({ onNavigate }) {
             <button 
               type="button"
               onClick={() => onNavigate('dashboard')}
-              className="flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+              className="tap-area flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -207,7 +207,7 @@ export default function Dependentes({ onNavigate }) {
                     </div>
                     <button 
                       onClick={() => setDependenteParaExcluir(item)}
-                      className="text-xs font-bold text-red-600 hover:underline p-1 cursor-pointer"
+                      className="tap-area text-xs font-bold text-red-600 hover:underline p-1 cursor-pointer"
                     >
                       Excluir
                     </button>
@@ -226,11 +226,11 @@ export default function Dependentes({ onNavigate }) {
       </div>
 
       {/* NAVEGAÇÃO INFERIOR MOBILE (Ativa e destacando "Dependentes") */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
+      <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('dashboard')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <LayoutDashboard className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Início</span>
@@ -239,7 +239,7 @@ export default function Dependentes({ onNavigate }) {
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('agendamentos')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Calendar className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Agendamentos</span>
@@ -248,7 +248,7 @@ export default function Dependentes({ onNavigate }) {
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('dependentes')}
-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Users className="w-5 h-5" />
           <span className="text-[10px] font-bold">Dependentes</span>
@@ -257,7 +257,7 @@ export default function Dependentes({ onNavigate }) {
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('minha-conta')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <UserCheck className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Conta</span>

@@ -134,7 +134,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
   ];
 
   return (
-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
 
       {/* SIDEBAR DESKTOP (Forest Green) */}
       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
@@ -235,7 +235,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
       </aside>
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-24 md:pb-8">
+      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-24 md:pb-8">
 
         {/* Cabeçalho Superior */}
         <header className="bg-white border-b border-gray-100 px-5 md:px-10 py-4 sticky top-0 z-10 shadow-sm">
@@ -325,14 +325,14 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
                     key={consulta.id}
                     className="bg-white text-gray-800 p-3 rounded-xl shadow-sm flex items-center justify-between gap-2"
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-xs font-bold text-[#1b5e3a] bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-100">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <span className="shrink-0 text-xs font-bold text-[#1b5e3a] bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-100">
                         {consulta.horario}
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <h3 className="text-xs font-bold text-gray-900">{consulta.nome} ({consulta.idade} anos)</h3>
                         <p className="text-[10px] text-gray-500">{consulta.detalhe}</p>
-                        <div className="flex items-center gap-2 mt-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
                           <span className="text-[10px] text-gray-600 bg-gray-100 px-2 py-0.5 rounded flex items-center gap-1">
                             {consulta.modalidade.includes('Online') ? <Video className="w-3 h-3 text-blue-600" /> : <MapPin className="w-3 h-3 text-emerald-600" />}
                             {consulta.modalidade}
@@ -347,7 +347,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
                     <button 
                       type="button"
                       onClick={() => onNavigate && onNavigate('pacientes')}
-                      className="text-[11px] font-bold text-[#1b5e3a] hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
+                      className="tap-area text-[11px] font-bold text-[#1b5e3a] hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
                     >
                       Prontuário <ChevronRight className="w-3.5 h-3.5" />
                     </button>
@@ -525,11 +525,11 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
       </div>
 
       {/* NAVEGAÇÃO INFERIOR MOBILE */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('dashboard-profissional')}
-          className="flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <LayoutDashboard className="w-5 h-5" />
           <span className="text-[10px] font-bold">Início</span>
@@ -537,7 +537,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
         <button
           type="button"
           onClick={abrirGoogleAgenda}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Calendar className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Agenda</span>
@@ -545,7 +545,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('marcar-consulta-profissional')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <CalendarPlus className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Marcar</span>
@@ -553,7 +553,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('pacientes')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Users className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Pacientes</span>
@@ -561,7 +561,7 @@ export default function DashboardProfissional({ userName = 'Dra. Maria Souza', p
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('minha-conta-profissional')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <UserCheck className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Conta</span>

@@ -29,7 +29,7 @@ export default function Register({ onSwitchToLogin }) {
 
   return (
     <div 
-      className="min-h-screen w-full flex justify-center items-center relative overflow-hidden notranslate px-4 py-8 bg-cover bg-center bg-no-repeat bg-fixed" 
+      className="min-h-app w-full flex justify-center items-center relative overflow-hidden notranslate px-4 py-8 bg-cover bg-center bg-no-repeat bg-fixed" 
       style={{ backgroundImage: `url(${folhaLoginImg})` }}
       translate="no"
     >
@@ -145,7 +145,7 @@ export default function Register({ onSwitchToLogin }) {
               <button
                 type="button"
                 onClick={onSwitchToLogin}
-                className="text-xs font-semibold text-gray-500 hover:text-[#1b5e3a] transition flex items-center justify-center gap-1.5 mx-auto bg-transparent border-none cursor-pointer"
+                className="tap-area text-xs font-semibold text-gray-500 hover:text-[#1b5e3a] transition flex items-center justify-center gap-1.5 mx-auto bg-transparent border-none cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 Já tem uma conta ativa? Faça login

@@ -82,7 +82,7 @@ export default function ConfiguracoesProfissional({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
 
       {/* SIDEBAR DESKTOP */}
       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
@@ -170,14 +170,14 @@ export default function ConfiguracoesProfissional({
       </aside>
 
       {/* ÁREA PRINCIPAL */}
-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-24 md:pb-10">
+      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-24 md:pb-10">
 
         {/* CABEÇALHO */}
         <header className="bg-white border-b border-gray-100 px-4 md:px-10 py-4 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
             type="button"
             onClick={() => onNavigate && onNavigate('dashboard-profissional')}
-            className="flex items-center gap-1.5 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
+            className="tap-area flex items-center gap-1.5 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Voltar</span>
@@ -358,11 +358,11 @@ export default function ConfiguracoesProfissional({
       </div>
 
       {/* NAVEGAÇÃO INFERIOR MOBILE */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 py-2 flex justify-around items-center z-20 shadow-lg">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('dashboard-profissional')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <LayoutDashboard className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Início</span>
@@ -371,7 +371,7 @@ export default function ConfiguracoesProfissional({
         <button
           type="button"
           onClick={abrirGoogleAgenda}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Calendar className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Agenda</span>
@@ -380,7 +380,7 @@ export default function ConfiguracoesProfissional({
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('marcar-consulta-profissional')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <CalendarPlus className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Marcar</span>
@@ -389,7 +389,7 @@ export default function ConfiguracoesProfissional({
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('pacientes')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <Users className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Pacientes</span>
@@ -398,7 +398,7 @@ export default function ConfiguracoesProfissional({
         <button
           type="button"
           onClick={() => onNavigate && onNavigate('minha-conta')}
-          className="flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
+          className="flex-1 flex flex-col items-center text-gray-400 hover:text-[#1b5e3a] gap-1 cursor-pointer"
         >
           <UserCheck className="w-5 h-5" />
           <span className="text-[10px] font-semibold">Conta</span>

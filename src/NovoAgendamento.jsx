@@ -94,7 +94,7 @@ export default function NovoAgendamento({ onNavigate, dadosAgendamento, onAdicio
   };
 
   return (
-    <div className="min-h-screen bg-ivory flex flex-col relative justify-between">
+    <div className="min-h-app bg-ivory flex flex-col relative justify-between">
       
       <div>
         {/* Cabeçalho */}
@@ -103,7 +103,7 @@ export default function NovoAgendamento({ onNavigate, dadosAgendamento, onAdicio
             <button 
               type="button"
               onClick={() => onNavigate('selecionar-consulta')}
-              className="flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
+              className="tap-area flex items-center text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition gap-1.5 focus:outline-none cursor-pointer"
             >
               <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -142,9 +142,9 @@ export default function NovoAgendamento({ onNavigate, dadosAgendamento, onAdicio
           <div className="space-y-3">
             <div className="flex justify-between items-center px-1">
               <h3 className="text-sm font-bold text-gray-800">Outubro de 2026</h3>
-              <div className="flex gap-2 text-gray-600">
-                <button className="p-1 rounded-lg hover:bg-gray-200 transition cursor-pointer">&lsaquo;</button>
-                <button className="p-1 rounded-lg hover:bg-gray-200 transition cursor-pointer">&rsaquo;</button>
+              <div className="flex text-gray-600 -mr-2">
+                <button aria-label="Mês anterior" className="w-9 h-9 flex items-center justify-center text-lg rounded-lg hover:bg-gray-200 transition cursor-pointer">&lsaquo;</button>
+                <button aria-label="Próximo mês" className="w-9 h-9 flex items-center justify-center text-lg rounded-lg hover:bg-gray-200 transition cursor-pointer">&rsaquo;</button>
               </div>
             </div>
 

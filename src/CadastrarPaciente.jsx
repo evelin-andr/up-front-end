@@ -89,7 +89,7 @@ export default function CadastrarPaciente({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
+    <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col md:flex-row w-full notranslate" translate="no">
 
       {/* SIDEBAR DESKTOP */}
       <aside className="hidden md:flex md:w-64 bg-[#1b5e3a] text-white flex-col justify-between p-6 fixed inset-y-0 left-0 z-20 shadow-lg overflow-y-auto">
@@ -184,14 +184,14 @@ export default function CadastrarPaciente({
       </aside>
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
-      <div className="flex-1 md:ml-64 flex flex-col min-h-screen pb-12">
+      <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
         
         {/* CABEÇALHO PADRÃO (Com Voltar e Título Centralizado) */}
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
             type="button"
             onClick={() => onNavigate && onNavigate('pacientes')}
-            className="flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
+            className="tap-area flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Voltar</span>
@@ -223,7 +223,7 @@ export default function CadastrarPaciente({
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Nome de Utilizador *
@@ -263,7 +263,7 @@ export default function CadastrarPaciente({
                 O paciente utilizará este e-mail para entrar no aplicativo e visualizar sua agenda.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Telefone / WhatsApp *
@@ -303,7 +303,7 @@ export default function CadastrarPaciente({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Idade (Anos) *
