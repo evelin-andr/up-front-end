@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Search,
   ChevronRight,
@@ -11,31 +11,102 @@ import {
   Settings,
   ExternalLink,
   ArrowLeft,
+  RefreshCw,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
-import { listPatients } from './api';
+import { listDependents, listPatients, resolveMediaUrl } from './api';
+
+function normalizarStatus(raw) {
+  if (typeof raw?.is_active === 'boolean') {
+    return raw.is_active ? 'ativo' : 'inativo';
+  }
+  const st = String(raw?.status || 'ativo').trim().toLowerCase();
+  if (st === 'inativo' || st === 'inactive' || st === 'false') {
+    return 'inativo';
+  }
+  return 'ativo';
+}
 
 function normalizarPaciente(raw) {
   if (!raw) return null;
 
-  const statusDerivado =
-    raw.status ||
-    (typeof raw.is_active === 'boolean' ? (raw.is_active ? 'ativo' : 'inativo') : 'ativo');
+  const isDependent = Boolean(raw.isDependent || raw.is_dependent || raw.relationship);
+  const statusDerivado = normalizarStatus(raw);
+  const rawPhoto = raw.foto || raw.avatar || raw.photo_url || null;
 
   return {
     ...raw,
     id: raw.id,
+    isDependent,
+    parentId: raw.parentId ?? raw.owner_id ?? raw.responsible_id ?? raw.user_id ?? null,
+    parentesco: raw.parentesco || raw.relationship || '',
     nome: raw.nome || raw.full_name || raw.name || 'Paciente',
     idade: raw.idade ?? raw.age ?? '',
-    escolaridade: raw.escolaridade || raw.education_level || '',
+    escolaridade: raw.escolaridade || raw.education_level || raw.schooling || '',
     telefone: raw.telefone || raw.phone || '',
     email: raw.email || '',
     username: raw.username || '',
     cpf: raw.cpf || '',
-    status: String(statusDerivado).toLowerCase(),
-    foto: raw.foto || raw.avatar || raw.photo_url || null,
+    status: statusDerivado,
+    foto: rawPhoto ? resolveMediaUrl(rawPhoto) : null,
     ultimaConsulta: raw.ultimaConsulta || raw.last_appointment || null,
   };
+}
+
+function normalizarDependente(dep, mapaNomesResponsaveis) {
+  if (!dep) return null;
+  const ownerId = dep.owner_id ?? dep.responsible_id ?? dep.user_id ?? null;
+  const ownerNome = ownerId ? mapaNomesResponsaveis.get(String(ownerId)) : null;
+
+  return normalizarPaciente({
+    ...dep,
+    id: dep.id ?? `dep-${dep.full_name}`,
+    isDependent: true,
+    parentId: ownerId,
+    parentesco: dep.relationship || dep.parentesco || 'Dependente',
+    nome: dep.full_name || dep.nome || 'Dependente',
+    cpf: dep.cpf || '',
+    status: normalizarStatus(dep),
+    responsavelNome: ownerNome || dep.responsible_name || 'Responsável',
+  });
+}
+
+function chaveEntidade(item) {
+  const prefix = item.isDependent ? 'dep' : 'usr';
+  return `${prefix}:${item.id ?? item.email?.toLowerCase() ?? item.nome}`;
+}
+
+function mesclarPacientes(apiList, propList) {
+  const mapa = new Map();
+
+  const add = (item, prioridadeApi = false) => {
+    const norm = normalizarPaciente(item);
+    if (!norm) return;
+    const key = chaveEntidade(norm);
+    const anterior = mapa.get(key);
+    if (!anterior) {
+      mapa.set(key, norm);
+      return;
+    }
+
+    // Se o item veio da API, o status/is_active da API prevalece sobre estado antigo em memória
+    const statusFinal = prioridadeApi
+      ? norm.status
+      : norm.status === 'inativo' || anterior.status === 'inativo'
+      ? 'inativo'
+      : norm.status;
+
+    mapa.set(key, {
+      ...anterior,
+      ...norm,
+      status: statusFinal,
+    });
+  };
+
+  (Array.isArray(propList) ? propList : []).forEach((item) => add(item, false));
+  (Array.isArray(apiList) ? apiList : []).forEach((item) => add(item, true));
+
+  return Array.from(mapa.values());
 }
 
 export default function Pacientes({
@@ -50,53 +121,70 @@ export default function Pacientes({
     Array.isArray(pacientes) ? pacientes.map(normalizarPaciente).filter(Boolean) : []
   );
   const [carregando, setCarregando] = useState(false);
+  const fetchedRef = useRef(false);
 
   useEffect(() => {
     if (Array.isArray(pacientes)) {
-      setPacientesLocais(pacientes.map(normalizarPaciente).filter(Boolean));
+      setPacientesLocais((prev) => mesclarPacientes(pacientes, prev));
     }
   }, [pacientes]);
 
-  useEffect(() => {
-    let active = true;
+  const buscarPacientes = useCallback(async () => {
+    setCarregando(true);
+    try {
+      const [usersRes, depsRes] = await Promise.all([
+        listPatients().catch(() => []),
+        listDependents().catch(() => []),
+      ]);
 
-    async function buscarPacientes() {
-      if (Array.isArray(pacientes) && pacientes.length > 0 && !setPacientes) return;
+      const brutosUsers = Array.isArray(usersRes)
+        ? usersRes
+        : Array.isArray(usersRes?.items)
+        ? usersRes.items
+        : Array.isArray(usersRes?.data)
+        ? usersRes.data
+        : [];
 
-      setCarregando(true);
-      try {
-        const res = await listPatients();
-        if (!active) return;
+      const clientes = brutosUsers
+        .filter((u) => !u.role || u.role === 'client')
+        .map(normalizarPaciente)
+        .filter(Boolean);
 
-        const brutos = Array.isArray(res)
-          ? res
-          : Array.isArray(res?.items)
-          ? res.items
-          : Array.isArray(res?.data)
-          ? res.data
-          : [];
+      const mapaResponsaveis = new Map(
+        clientes.map((c) => [String(c.id), c.nome])
+      );
 
-        const filtrados = brutos
-          .filter((u) => !u.role || u.role === 'client')
-          .map(normalizarPaciente)
-          .filter(Boolean);
+      const brutosDeps = Array.isArray(depsRes)
+        ? depsRes
+        : Array.isArray(depsRes?.items)
+        ? depsRes.items
+        : [];
 
-        setPacientesLocais(filtrados);
+      const dependentes = brutosDeps
+        .map((d) => normalizarDependente(d, mapaResponsaveis))
+        .filter(Boolean);
+
+      const combinadosApi = [...clientes, ...dependentes];
+
+      setPacientesLocais((prev) => {
+        const merged = mesclarPacientes(combinadosApi, prev);
         if (setPacientes) {
-          setPacientes(filtrados);
+          setPacientes(merged);
         }
-      } catch {
-        // Mantém os itens atuais em caso de falha na requisição
-      } finally {
-        if (active) setCarregando(false);
-      }
+        return merged;
+      });
+    } catch {
+      // Mantém itens atuais em caso de falha
+    } finally {
+      setCarregando(false);
     }
+  }, [setPacientes]);
 
+  useEffect(() => {
+    if (fetchedRef.current) return;
+    fetchedRef.current = true;
     buscarPacientes();
-    return () => {
-      active = false;
-    };
-  }, [pacientes, setPacientes]);
+  }, [buscarPacientes]);
 
   const abrirGoogleAgenda = () => {
     window.open('https://calendar.google.com', '_blank', 'noopener,noreferrer');
@@ -108,12 +196,20 @@ export default function Pacientes({
   const baseLista = abaAtiva === 'ativos' ? pacientesAtivos : pacientesInativos;
 
   const pacientesFiltrados = baseLista.filter((p) => {
-    const termo = busca.trim().toLowerCase();
-    if (!termo) return true;
-    return (
-      (p.nome && p.nome.toLowerCase().includes(termo)) ||
-      (p.escolaridade && p.escolaridade.toLowerCase().includes(termo))
-    );
+    const termoRaw = busca.trim();
+    if (!termoRaw) return true;
+
+    const termo = termoRaw.toLowerCase();
+    const termoDigitos = termoRaw.replace(/\D/g, '');
+    const cpfDigitos = String(p.cpf || '').replace(/\D/g, '');
+
+    const matchNome = p.nome && p.nome.toLowerCase().includes(termo);
+    const matchEscolaridade = p.escolaridade && p.escolaridade.toLowerCase().includes(termo);
+    const matchCpf =
+      (termoDigitos.length > 0 && cpfDigitos.includes(termoDigitos)) ||
+      (p.cpf && p.cpf.toLowerCase().includes(termo));
+
+    return matchNome || matchEscolaridade || matchCpf;
   });
 
   return (
@@ -215,7 +311,6 @@ export default function Pacientes({
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
-        {/* CABEÇALHO PADRÃO */}
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
             type="button"
@@ -230,12 +325,18 @@ export default function Pacientes({
             Meus Pacientes
           </h1>
 
-          <div className="w-12"></div>
+          <button
+            type="button"
+            onClick={buscarPacientes}
+            disabled={carregando}
+            aria-label="Atualizar lista"
+            className="tap-area flex items-center gap-1 text-xs font-bold text-[#1b5e3a] hover:opacity-80 transition cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${carregando ? 'animate-spin' : ''}`} />
+          </button>
         </header>
 
-        {/* Conteúdo Centralizado */}
         <main className="flex-1 w-full max-w-5xl mx-auto px-5 md:px-10 py-6 md:py-8 space-y-4">
-          {/* Abas de Filtro: Ativos e Inativos */}
           <div className="bg-white p-1.5 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-2 gap-1">
             <button
               type="button"
@@ -261,7 +362,6 @@ export default function Pacientes({
             </button>
           </div>
 
-          {/* BOTÃO CADASTRAR PACIENTE */}
           <button
             type="button"
             onClick={() => onNavigate && onNavigate('cadastrar-paciente')}
@@ -271,21 +371,19 @@ export default function Pacientes({
             <span>Cadastrar Novo Paciente</span>
           </button>
 
-          {/* Barra de Pesquisa */}
           <div className="relative">
             <Search className="w-4 h-4 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
-              placeholder="Pesquisar paciente pelo nome ou escolaridade..."
+              placeholder="Pesquisar paciente por nome, CPF ou escolaridade..."
               className="w-full bg-white pl-11 pr-4 py-3 rounded-2xl border border-gray-100 shadow-sm text-xs md:text-sm focus:outline-none focus:border-[#1b5e3a] transition"
             />
           </div>
 
-          {/* Lista de Cartões de Pacientes */}
           <div className="space-y-3">
-            {carregando ? (
+            {carregando && pacientesFiltrados.length === 0 ? (
               <div className="bg-white p-10 rounded-2xl border border-gray-100 text-center text-xs md:text-sm text-gray-400 shadow-sm">
                 Carregando pacientes...
               </div>
@@ -297,17 +395,17 @@ export default function Pacientes({
                     : 'Nenhum paciente inativo encontrado'}
                 </p>
                 <p className="text-xs text-gray-400">
-                  Tente buscar por outro nome ou escolaridade.
+                  Tente buscar por outro nome, CPF ou escolaridade.
                 </p>
               </div>
             ) : (
               pacientesFiltrados.map((paciente) => (
                 <div
-                  key={paciente.id}
+                  key={chaveEntidade(paciente)}
                   onClick={() => onSelectPatient && onSelectPatient(paciente)}
                   className="bg-white p-4 md:p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between hover:border-[#1b5e3a]/40 transition group cursor-pointer"
                 >
-                  <div className="flex items-center gap-4 flex-1">
+                  <div className="flex items-center gap-4 flex-1 min-w-0">
                     {paciente.foto ? (
                       <img
                         src={paciente.foto}
@@ -319,16 +417,29 @@ export default function Pacientes({
                         {(paciente.nome || 'P').charAt(0).toUpperCase()}
                       </div>
                     )}
-                    <div>
-                      <h2 className="text-sm md:text-base font-bold text-gray-900 group-hover:text-[#1b5e3a] transition">
-                        {paciente.nome}
-                      </h2>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h2 className="text-sm md:text-base font-bold text-gray-900 group-hover:text-[#1b5e3a] transition truncate">
+                          {paciente.nome}
+                        </h2>
+                        {paciente.isDependent && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            Dependente{paciente.parentesco ? ` • ${paciente.parentesco}` : ''}
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[11px] md:text-xs text-gray-500 mt-0.5">
                         {paciente.idade !== '' ? `${paciente.idade} anos` : ''}
                         {paciente.escolaridade
                           ? `${paciente.idade !== '' ? ' • ' : ''}${paciente.escolaridade}`
                           : ''}
+                        {paciente.cpf ? ` • CPF: ${paciente.cpf}` : ''}
                       </p>
+                      {paciente.isDependent && paciente.responsavelNome && (
+                        <p className="text-[10px] text-gray-400 mt-0.5">
+                          Responsável: {paciente.responsavelNome}
+                        </p>
+                      )}
                       {paciente.ultimaConsulta && (
                         <span className="inline-block mt-1.5 text-[10px] font-medium text-gray-600 bg-gray-100 px-2 py-0.5 rounded-md">
                           Última sessão: {paciente.ultimaConsulta}
@@ -337,7 +448,7 @@ export default function Pacientes({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-1 text-xs font-bold text-gray-400 group-hover:text-[#1b5e3a] transition">
+                  <div className="flex items-center gap-1 text-xs font-bold text-gray-400 group-hover:text-[#1b5e3a] transition shrink-0">
                     <span className="hidden sm:inline">Prontuário</span>
                     <ChevronRight className="w-4 h-4 md:w-5 md:h-5" />
                   </div>

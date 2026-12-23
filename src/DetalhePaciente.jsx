@@ -14,14 +14,26 @@ import {
   AlertTriangle,
   Paperclip,
   FileText,
+  ExternalLink,
 } from 'lucide-react';
 import {
   createPatientEvolution,
   deletePatientUser,
   listAppointments,
   listPatientEvolutions,
+  resolveMediaUrl,
   updatePatientUser,
 } from './api';
+
+function getInitials(nome) {
+  const parts = String(nome || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'P';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 function normalizarPaciente(raw) {
   if (!raw) return {};
@@ -35,11 +47,37 @@ function normalizarPaciente(raw) {
     cpf: raw.cpf || '',
     idade: raw.idade ?? raw.age ?? '',
     escolaridade: raw.escolaridade || raw.education_level || '',
-    foto:
-      raw.foto ||
-      raw.avatar ||
-      raw.photo_url ||
-      'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
+  };
+}
+
+function normalizarEvolucao(item, idx = 0) {
+  const rawAttachmentUrl =
+    item.attachment_url || item.file_url || item.anexo_url || item.url || null;
+  const attachmentUrl = rawAttachmentUrl ? resolveMediaUrl(rawAttachmentUrl) : null;
+  const attachmentName =
+    item.attachment_name ||
+    item.anexo ||
+    (rawAttachmentUrl ? String(rawAttachmentUrl).split('/').pop() : null);
+
+  return {
+    id: item.id ?? idx + 1,
+    date:
+      item.date ||
+      (item.created_at
+        ? new Date(item.created_at).toLocaleDateString('pt-BR')
+        : new Date().toLocaleDateString('pt-BR')),
+    time:
+      item.time ||
+      (item.created_at
+        ? new Date(item.created_at).toLocaleTimeString('pt-BR', {
+            hour: '2-digit',
+            minute: '2-digit',
+          })
+        : '--:--'),
+    content: item.content || '',
+    professional: item.professional_name || item.professional || 'Profissional',
+    anexo: attachmentName,
+    anexoUrl: attachmentUrl,
   };
 }
 
@@ -73,53 +111,49 @@ export default function DetalhePaciente({
 
   const currentPatient = normalizarPaciente(patient || pacienteEditando);
 
+  const carregarDetalhes = async (patientId) => {
+    if (!patientId) return;
+    setLoadingHistorico(true);
+    try {
+      const [evosRes, apptsDirectRes] = await Promise.all([
+        listPatientEvolutions(patientId).catch(() => []),
+        listAppointments({ patient_id: patientId }).catch(() => []),
+      ]);
+
+      let apptsList = Array.isArray(apptsDirectRes) ? apptsDirectRes : [];
+      if (apptsList.length === 0) {
+        const allAppts = await listAppointments().catch(() => []);
+        if (Array.isArray(allAppts)) {
+          const targetId = String(patientId);
+          apptsList = allAppts.filter((a) =>
+            [a.patient_id, a.client_id, a.dependent_id, a.user_id]
+              .filter((v) => v !== null && v !== undefined)
+              .some((v) => String(v) === targetId)
+          );
+        }
+      }
+
+      const evosList = Array.isArray(evosRes)
+        ? evosRes
+        : Array.isArray(evosRes?.items)
+        ? evosRes.items
+        : [];
+
+      setEvolucoes(evosList.map(normalizarEvolucao));
+      setHistoricoConsultas(apptsList);
+    } finally {
+      setLoadingHistorico(false);
+    }
+  };
+
   useEffect(() => {
     if (!currentPatient?.id) return;
     let active = true;
 
-    async function carregarDetalhes() {
-      setLoadingHistorico(true);
-      try {
-        const [evosRes, apptsRes] = await Promise.all([
-          listPatientEvolutions(currentPatient.id).catch(() => []),
-          listAppointments({ patient_id: currentPatient.id }).catch(() => []),
-        ]);
+    carregarDetalhes(currentPatient.id).catch(() => {
+      if (active) setLoadingHistorico(false);
+    });
 
-        if (!active) return;
-
-        if (Array.isArray(evosRes)) {
-          setEvolucoes(
-            evosRes.map((item, idx) => ({
-              id: item.id ?? idx + 1,
-              date:
-                item.date ||
-                (item.created_at
-                  ? new Date(item.created_at).toLocaleDateString('pt-BR')
-                  : new Date().toLocaleDateString('pt-BR')),
-              time:
-                item.time ||
-                (item.created_at
-                  ? new Date(item.created_at).toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                    })
-                  : '--:--'),
-              content: item.content || '',
-              professional: item.professional_name || item.professional || 'Profissional',
-              anexo: item.attachment_name || item.anexo || null,
-            }))
-          );
-        }
-
-        if (Array.isArray(apptsRes)) {
-          setHistoricoConsultas(apptsRes);
-        }
-      } finally {
-        if (active) setLoadingHistorico(false);
-      }
-    }
-
-    carregarDetalhes();
     return () => {
       active = false;
     };
@@ -128,28 +162,34 @@ export default function DetalhePaciente({
   const handleSalvarEvolucao = async (e) => {
     e.preventDefault();
     if (!novaEvolucao.trim() || salvandoEvolucao) return;
+    if (!currentPatient?.id) {
+      setErro('ID do paciente não encontrado para salvar a evolução.');
+      return;
+    }
 
     setErro('');
     setSalvandoEvolucao(true);
 
     try {
-      const criado = currentPatient.id
-        ? await createPatientEvolution(currentPatient.id, {
-            content: novaEvolucao.trim(),
-            file: anexoArquivo,
-          }).catch(() => null)
-        : null;
+      const criado = await createPatientEvolution(currentPatient.id, {
+        content: novaEvolucao.trim(),
+        file: anexoArquivo,
+      });
 
-      const nova = {
-        id: criado?.id || Date.now(),
-        date: criado?.date || new Date().toLocaleDateString('pt-BR'),
-        time:
-          criado?.time ||
-          new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        content: criado?.content || novaEvolucao.trim(),
-        professional: criado?.professional_name || criado?.professional || 'Profissional',
-        anexo: criado?.attachment_name || criado?.anexo || (anexoArquivo ? anexoArquivo.name : null),
-      };
+      const nova = normalizarEvolucao(
+        criado && typeof criado === 'object'
+          ? {
+              ...criado,
+              content: criado.content || novaEvolucao.trim(),
+              attachment_name:
+                criado.attachment_name || criado.anexo || (anexoArquivo ? anexoArquivo.name : null),
+            }
+          : {
+              id: Date.now(),
+              content: novaEvolucao.trim(),
+              attachment_name: anexoArquivo ? anexoArquivo.name : null,
+            }
+      );
 
       setEvolucoes((prev) => [nova, ...prev]);
       setNovaEvolucao('');
@@ -187,7 +227,7 @@ export default function DetalhePaciente({
 
       let atualizado = { ...pacienteEditando };
       if (currentPatient.id) {
-        const resp = await updatePatientUser(currentPatient.id, payload).catch(() => null);
+        const resp = await updatePatientUser(currentPatient.id, payload);
         if (resp) {
           atualizado = normalizarPaciente({ ...pacienteEditando, ...resp });
         }
@@ -211,7 +251,7 @@ export default function DetalhePaciente({
     setExcluindo(true);
 
     try {
-      await deletePatientUser(currentPatient.id).catch(() => null);
+      await deletePatientUser(currentPatient.id);
       if (onDeletePatient) {
         onDeletePatient(currentPatient.id);
       }
@@ -223,6 +263,8 @@ export default function DetalhePaciente({
       setExcluindo(false);
     }
   };
+
+  const initials = getInitials(currentPatient.nome);
 
   return (
     <div
@@ -255,11 +297,12 @@ export default function DetalhePaciente({
           {/* Cartão de Identificação do Paciente */}
           <div className="bg-white p-5 md:p-6 rounded-2xl border border-gray-100 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <img
-                src={currentPatient.foto}
-                alt={currentPatient.nome || 'Paciente'}
-                className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border-2 border-[#1b5e3a]"
-              />
+              <div
+                aria-label={currentPatient.nome || 'Paciente'}
+                className="w-16 h-16 md:w-20 md:h-20 rounded-full bg-emerald-50 text-[#1b5e3a] border-2 border-[#1b5e3a] flex items-center justify-center font-bold text-xl md:text-2xl shrink-0 select-none"
+              >
+                {initials}
+              </div>
               <div>
                 <h2 className="text-lg md:text-xl font-bold text-gray-900">
                   {currentPatient.nome || 'Paciente'}
@@ -317,7 +360,7 @@ export default function DetalhePaciente({
                   : 'border-transparent text-gray-400 hover:text-gray-600'
               }`}
             >
-              Histórico de Consultas
+              Histórico de Consultas ({historicoConsultas.length})
             </button>
             <button
               type="button"
@@ -395,12 +438,25 @@ export default function DetalhePaciente({
                 </div>
               ) : (
                 historicoConsultas.map((consulta, idx) => {
-                  const statusLower = (consulta.status || '').toLowerCase();
-                  const isRealizado = statusLower === 'realizado' || statusLower === 'concluido';
+                  const statusLower = String(consulta.status || '').toLowerCase();
+                  const isCancelado =
+                    statusLower === 'cancelado' ||
+                    statusLower === 'cancelled' ||
+                    statusLower === 'canceled';
+                  const isRealizado =
+                    statusLower === 'realizado' ||
+                    statusLower === 'concluido' ||
+                    statusLower === 'concluído';
+                  const badgeStyle = isCancelado
+                    ? 'bg-red-50 text-red-600'
+                    : isRealizado
+                    ? 'bg-emerald-50 text-[#1b5e3a]'
+                    : 'bg-amber-50 text-amber-700';
+
                   return (
                     <div
                       key={consulta.id ?? idx}
-                      className="bg-white p-4 md:p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between"
+                      className="bg-white p-4 md:p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between gap-3"
                     >
                       <div>
                         <h4 className="text-xs md:text-sm font-bold text-gray-800">
@@ -415,16 +471,12 @@ export default function DetalhePaciente({
                                 dateStyle: 'short',
                                 timeStyle: 'short',
                               })
-                            : 'Data a confirmar'}{' '}
+                            : consulta.date || 'Data a confirmar'}{' '}
                           - {consulta.modality || 'Presencial'}
                         </p>
                       </div>
                       <span
-                        className={`text-[10px] md:text-xs px-3 py-1 rounded-full font-bold capitalize ${
-                          isRealizado
-                            ? 'bg-emerald-50 text-[#1b5e3a]'
-                            : 'bg-amber-50 text-amber-700'
-                        }`}
+                        className={`text-[10px] md:text-xs px-3 py-1 rounded-full font-bold capitalize shrink-0 ${badgeStyle}`}
                       >
                         {consulta.status || 'Confirmado'}
                       </span>
@@ -467,9 +519,24 @@ export default function DetalhePaciente({
                         {evo.content}
                       </p>
                       {evo.anexo && (
-                        <div className="flex items-center gap-2 pt-2 mt-1 border-t border-gray-50 text-[11px] md:text-xs text-[#1b5e3a] font-medium">
-                          <FileText className="w-3.5 h-3.5" />
-                          <span className="truncate">Anexo: {evo.anexo}</span>
+                        <div className="pt-2 mt-1 border-t border-gray-50">
+                          {evo.anexoUrl ? (
+                            <a
+                              href={evo.anexoUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-2 text-[11px] md:text-xs text-[#1b5e3a] font-semibold hover:underline"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span className="truncate">Abrir anexo: {evo.anexo}</span>
+                              <ExternalLink className="w-3 h-3" />
+                            </a>
+                          ) : (
+                            <div className="flex items-center gap-2 text-[11px] md:text-xs text-gray-400 font-medium">
+                              <FileText className="w-3.5 h-3.5" />
+                              <span className="truncate">Anexo: {evo.anexo} (sem URL no servidor)</span>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>

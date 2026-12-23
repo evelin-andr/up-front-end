@@ -2,13 +2,39 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import folhaIcon from './folha.png';
 import folhaLoginImg from './FolhaLogin.jpg';
-import { clearToken, getCurrentUser, loginUser } from './api'; // ajuste o caminho se estiver em outra pasta
+import { clearToken, loginUser } from './api';
+
+function formatLoginErrorMessage(err) {
+  const raw = String(err?.message || '').trim();
+  const normalized = raw.toLowerCase();
+
+  if (
+    normalized.includes('inativa') ||
+    normalized.includes('inactive') ||
+    normalized.includes('não ativ') ||
+    normalized.includes('nao ativ') ||
+    normalized.includes('403')
+  ) {
+    return 'a conta ainda não foi ativa';
+  }
+
+  if (
+    normalized.includes('payload json') ||
+    normalized.includes('invalid json') ||
+    normalized.includes('unexpected token') ||
+    normalized.includes('json decode')
+  ) {
+    return 'Não foi possível entrar. Verifique seus dados ou tente novamente.';
+  }
+
+  return raw || 'Não foi possível entrar. Verifique seus dados.';
+}
 
 export default function Login({ onSwitchToRegister, onNavigate }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [tipoUsuario, setTipoUsuario] = useState('paciente'); // 'paciente' ou 'profissional'
+  const [tipoUsuario, setTipoUsuario] = useState('paciente');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -18,8 +44,10 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
     setLoading(true);
 
     try {
-      await loginUser(username.trim(), password);
-      const user = await getCurrentUser();
+      const { user, must_change_password: mustChangePassword } = await loginUser(
+        username.trim(),
+        password
+      );
 
       const isProfessionalRole =
         user.role === 'psychologist' || user.role === 'clinic_admin';
@@ -40,14 +68,14 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
         return;
       }
 
-      localStorage.setItem('current_user', JSON.stringify(user));
+      const targetScreen = mustChangePassword ? 'alterar-senha' : 'dashboard';
 
       if (onNavigate) {
-        onNavigate('dashboard', { user, tipoUsuario });
+        onNavigate(targetScreen, { user, tipoUsuario });
       }
     } catch (err) {
       clearToken();
-      setErrorMsg(err.message || 'Não foi possível entrar. Verifique seus dados.');
+      setErrorMsg(formatLoginErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -59,10 +87,9 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
       style={{ backgroundImage: `url(${folhaLoginImg})` }}
       translate="no"
     >
-      {/* Camada de sombra/overlay escuro adaptável à tela inteira */}
       <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] z-0"></div>
 
-      {/* 1. LOGOTIPO APENAS NO MOBILE (Posicionado no topo sobre a imagem) */}
+      {/* 1. LOGOTIPO APENAS NO MOBILE */}
       <div className="absolute top-10 left-1/2 -translate-x-1/2 flex flex-col items-center text-center z-10 px-4 text-white lg:hidden">
         <div className="w-14 h-14 bg-[#1b5e3a] rounded-2xl flex items-center justify-center text-white mb-2 shadow-md border border-white/20">
           <img
@@ -74,9 +101,9 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
         <h1 className="text-xl font-bold tracking-wide">UP</h1>
       </div>
 
-      {/* CONTAINER DO CARD (Largura total no mobile, limitado no desktop) */}
+      {/* CONTAINER DO CARD */}
       <div className="relative z-10 flex flex-col items-center w-full lg:max-w-md">
-        {/* 2. LOGOTIPO APENAS NO DESKTOP (Acima do card) */}
+        {/* 2. LOGOTIPO APENAS NO DESKTOP */}
         <div className="hidden lg:flex flex-col items-center text-center mb-5 text-white">
           <div className="w-14 h-14 bg-[#1b5e3a] rounded-2xl flex items-center justify-center text-white mb-2 shadow-md border border-white/20">
             <img
@@ -88,16 +115,15 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
           <h1 className="text-xl font-bold tracking-wide">UP</h1>
         </div>
 
-        {/* CARD DE LOGIN (Preenche as bordas laterais e inferior no mobile; card flutuante no desktop) */}
+        {/* CARD DE LOGIN */}
         <div className="w-full bg-white rounded-t-[35px] lg:rounded-3xl shadow-2xl p-6 pb-8 lg:p-8 border-t lg:border border-white/20">
-          {/* TEXTO "ACESSE SUA CONTA PARA CONTINUAR" CENTRALIZADO */}
           <div className="mb-5 text-center">
             <p className="text-xs md:text-sm font-semibold text-gray-500">
               Acesse sua conta para continuar
             </p>
           </div>
 
-          {/* ABAS: Paciente / Cliente (Esquerda) e Profissional (Direita) */}
+          {/* ABAS */}
           <div className="bg-gray-100 p-1.5 rounded-2xl flex items-center mb-6">
             <button
               type="button"
@@ -129,14 +155,12 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
             </button>
           </div>
 
-          {/* Mensagem de erro */}
           {errorMsg && (
             <div className="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
               {errorMsg}
             </div>
           )}
 
-          {/* Formulário de Login */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
@@ -198,7 +222,6 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
             </button>
           </form>
 
-          {/* Link para ir para o Registo */}
           <div className="text-center mt-5">
             <p className="text-xs text-gray-500">
               Primeiro acesso?{' '}
@@ -212,7 +235,6 @@ export default function Login({ onSwitchToRegister, onNavigate }) {
             </p>
           </div>
 
-          {/* Rodapé da Tela */}
           <div className="text-center mt-5">
             <p className="text-xs text-gray-400">Versão 1.0.0</p>
           </div>

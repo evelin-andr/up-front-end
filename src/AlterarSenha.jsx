@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { changePassword } from './api';
 
-export default function AlterarSenha({ onNavigate }) {
+export default function AlterarSenha({ user, onNavigate, onPasswordChanged }) {
+  const isActivationFlow = Boolean(user?.must_change_password);
+  const isProf = user?.role === 'psychologist' || user?.role === 'clinic_admin';
+  const backScreen = isProf ? 'minha-conta-profissional' : 'minha-conta';
+
   const [senhaAtual, setSenhaAtual] = useState('');
   const [novaSenha, setNovaSenha] = useState('');
   const [confirmarSenha, setConfirmarSenha] = useState('');
@@ -36,7 +40,7 @@ export default function AlterarSenha({ onNavigate }) {
 
     setLoading(true);
     try {
-      await changePassword(senhaAtual, novaSenha);
+      await changePassword(senhaAtual.trim(), novaSenha.trim());
       setSucesso(true);
     } catch (err) {
       setErroSenha(true);
@@ -46,41 +50,50 @@ export default function AlterarSenha({ onNavigate }) {
     }
   };
 
+  const handleContinueAfterSuccess = async () => {
+    if (onPasswordChanged) {
+      await onPasswordChanged();
+      return;
+    }
+    onNavigate(backScreen);
+  };
+
   return (
     <div className="min-h-app bg-ivory flex flex-col justify-center items-center px-4 py-8">
       <div className="max-w-md w-full bg-white rounded-2xl shadow-sm p-8 border border-gray-100">
         {sucesso ? (
-          /* TELA DE SUCESSO */
           <div className="text-center space-y-4 py-4">
             <div className="w-16 h-16 bg-emerald-100 text-[#1b5e3a] font-bold rounded-2xl flex items-center justify-center mx-auto text-2xl shadow-inner">
               ✓
             </div>
             <h1 className="text-xl font-bold text-gray-800 tracking-wide">
-              Senha alterada com sucesso!
+              {isActivationFlow ? 'Conta ativada com sucesso!' : 'Senha alterada com sucesso!'}
             </h1>
             <p className="text-xs text-gray-500">
-              A sua palavra-passe foi atualizada com segurança.
+              Sua senha foi atualizada com segurança.
             </p>
 
             <button
               type="button"
-              onClick={() => onNavigate('minha-conta')}
+              onClick={handleContinueAfterSuccess}
               className="w-full py-3.5 bg-[#1b5e3a] text-white font-medium rounded-xl hover:bg-[#14472c] transition duration-200 shadow-md text-sm mt-4 cursor-pointer"
             >
-              Voltar para Minha Conta
+              {isActivationFlow ? 'Ir para o painel' : 'Voltar para Minha Conta'}
             </button>
           </div>
         ) : (
-          /* FORMULÁRIO DE ALTERAÇÃO DE SENHA */
           <>
             <div className="text-center mb-6">
-              <h1 className="text-xl font-bold text-gray-800 tracking-wide">Alterar Senha</h1>
+              <h1 className="text-xl font-bold text-gray-800 tracking-wide">
+                {isActivationFlow ? 'Ativar Conta e Definir Senha' : 'Alterar Senha'}
+              </h1>
               <p className="text-sm text-gray-500 mt-1">
-                Insira os seus dados para atualizar a senha
+                {isActivationFlow
+                  ? 'Informe a senha padrão (ex.: Mudar@123) e crie sua nova senha de acesso.'
+                  : 'Insira seus dados para atualizar a senha.'}
               </p>
             </div>
 
-            {/* Mensagem de Erro Geral */}
             {msgErro && (
               <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-center font-semibold text-xs">
                 {msgErro}
@@ -90,13 +103,16 @@ export default function AlterarSenha({ onNavigate }) {
             <form onSubmit={handleSalvarSenha} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 uppercase mb-1">
-                  Senha atual: <span className="text-red-500">*</span>
+                  {isActivationFlow ? 'Senha padrão:' : 'Senha atual:'}{' '}
+                  <span className="text-red-500">*</span>
                 </label>
                 <input
                   type="password"
                   value={senhaAtual}
                   onChange={(e) => setSenhaAtual(e.target.value)}
-                  placeholder="Digite sua senha atual"
+                  placeholder={
+                    isActivationFlow ? 'Digite a senha padrão' : 'Digite sua senha atual'
+                  }
                   className={`w-full px-4 py-3 rounded-xl border text-sm focus:outline-none focus:ring-2 ${
                     erroSenha
                       ? 'border-red-500 focus:ring-red-500 bg-red-50/20'
@@ -150,20 +166,25 @@ export default function AlterarSenha({ onNavigate }) {
                 disabled={loading}
                 className="w-full py-3.5 bg-[#1b5e3a] text-white font-medium rounded-xl hover:bg-[#14472c] disabled:opacity-60 transition duration-200 shadow-md text-sm mt-2 cursor-pointer"
               >
-                {loading ? 'Salvando...' : 'Salvar nova senha'}
+                {loading
+                  ? 'Salvando...'
+                  : isActivationFlow
+                  ? 'Ativar conta e salvar senha'
+                  : 'Salvar nova senha'}
               </button>
             </form>
 
-            {/* Voltar sem alterar */}
-            <div className="text-center mt-6">
-              <button
-                type="button"
-                onClick={() => onNavigate('minha-conta')}
-                className="tap-area text-xs text-gray-500 hover:text-[#1b5e3a] font-semibold cursor-pointer"
-              >
-                ← Voltar para Minha Conta
-              </button>
-            </div>
+            {!isActivationFlow && (
+              <div className="text-center mt-6">
+                <button
+                  type="button"
+                  onClick={() => onNavigate(backScreen)}
+                  className="tap-area text-xs text-gray-500 hover:text-[#1b5e3a] font-semibold cursor-pointer"
+                >
+                  ← Voltar para Minha Conta
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

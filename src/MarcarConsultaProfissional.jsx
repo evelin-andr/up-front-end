@@ -14,7 +14,13 @@ import {
   FileText,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
-import { apiRequest, createAppointment, listAppointmentTypes } from './api';
+import {
+  apiRequest,
+  createAppointment,
+  listAppointmentTypes,
+  listPatients,
+  resolveMediaUrl,
+} from './api';
 
 const TIPOS_PADRAO = [
   'Intervenção Psicopedagógica',
@@ -37,6 +43,7 @@ const HORARIOS_DISPONIVEIS = [
 ];
 
 function normalizarPaciente(p) {
+  const rawPhoto = p.foto || p.avatar || p.photo_url || null;
   return {
     ...p,
     id: p.id,
@@ -44,7 +51,7 @@ function normalizarPaciente(p) {
     idade: p.idade ?? p.age ?? '',
     escolaridade: p.escolaridade || p.education_level || '',
     telefone: p.telefone || p.phone || '',
-    foto: p.foto || p.avatar || p.photo_url || null,
+    foto: resolveMediaUrl(rawPhoto),
   };
 }
 
@@ -86,7 +93,10 @@ export default function MarcarConsultaProfissional({
       try {
         const promises = [listAppointmentTypes().catch(() => [])];
         if (!Array.isArray(pacientes) || pacientes.length === 0) {
-          promises.push(apiRequest('/users/').catch(() => []));
+          promises.push(
+            listPatients()
+              .catch(() => apiRequest('/users/').catch(() => []))
+          );
         }
 
         const [tiposRes, usersRes] = await Promise.all(promises);
@@ -120,11 +130,12 @@ export default function MarcarConsultaProfissional({
   }, [pacientes]);
 
   const pacientesFiltrados = listaPacientes.filter((p) => {
-    const termo = buscaPaciente.toLowerCase();
+    const termo = buscaPaciente.trim().toLowerCase();
+    if (!termo) return true;
     return (
       (p.nome && p.nome.toLowerCase().includes(termo)) ||
       (p.escolaridade && p.escolaridade.toLowerCase().includes(termo)) ||
-      (p.telefone && p.telefone.includes(buscaPaciente))
+      (p.telefone && String(p.telefone).includes(buscaPaciente.trim()))
     );
   });
 
@@ -151,7 +162,7 @@ export default function MarcarConsultaProfissional({
         duration: duracao,
         recurrence: recorrencia,
         notes: observacoes.trim() || null,
-      }).catch(() => null);
+      });
 
       const novoAgendamento = {
         id: criado?.id || Date.now(),
@@ -299,7 +310,6 @@ export default function MarcarConsultaProfissional({
           <div className="w-12"></div>
         </header>
 
-        {/* Conteúdo */}
         <main className="flex-1 px-4 md:px-10 py-6 max-w-5xl mx-auto w-full">
           {erro && (
             <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs md:text-sm font-semibold mb-4">
@@ -331,7 +341,7 @@ export default function MarcarConsultaProfissional({
                 <div className="flex justify-between">
                   <span className="text-gray-500">Data e Horário:</span>
                   <span className="font-bold text-[#1b5e3a]">
-                    {dataConsulta.split('-').reverse().join('/')} às {horarioSelecionado}
+                    {dataFormatada} às {horarioSelecionado}
                   </span>
                 </div>
               </div>
@@ -484,6 +494,50 @@ export default function MarcarConsultaProfissional({
                       ))}
                     </div>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Modalidade:
+                      </label>
+                      <select
+                        value={modalidade}
+                        onChange={(e) => setModalidade(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/60 focus:outline-none focus:border-[#1b5e3a]"
+                      >
+                        <option value="Presencial">Presencial</option>
+                        <option value="Online">Online</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Duração:
+                      </label>
+                      <select
+                        value={duracao}
+                        onChange={(e) => setDuracao(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/60 focus:outline-none focus:border-[#1b5e3a]"
+                      >
+                        <option value="40 min">40 min</option>
+                        <option value="50 min">50 min</option>
+                        <option value="60 min">60 min</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-gray-600 mb-1">
+                        Recorrência:
+                      </label>
+                      <select
+                        value={recorrencia}
+                        onChange={(e) => setRecorrencia(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs bg-gray-50/60 focus:outline-none focus:border-[#1b5e3a]"
+                      >
+                        <option value="unica">Única</option>
+                        <option value="semanal">Semanal</option>
+                        <option value="quinzenal">Quinzenal</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-gray-100 space-y-5">
@@ -526,6 +580,19 @@ export default function MarcarConsultaProfissional({
                         </button>
                       ))}
                     </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-600 mb-1.5">
+                      Observações (opcional):
+                    </label>
+                    <textarea
+                      rows="2"
+                      value={observacoes}
+                      onChange={(e) => setObservacoes(e.target.value)}
+                      placeholder="Anotações para a sessão..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 text-xs focus:outline-none focus:border-[#1b5e3a] resize-none"
+                    />
                   </div>
                 </div>
               </div>

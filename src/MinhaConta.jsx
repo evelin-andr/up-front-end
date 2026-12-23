@@ -1,5 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { getCurrentUser, updateCurrentUserProfile } from './api';
+import { User } from 'lucide-react';
+import {
+  getCurrentUser,
+  resolveMediaUrl,
+  updateCurrentUserProfile,
+  uploadCurrentUserAvatar,
+} from './api';
 
 function formatCreatedAt(dateStr) {
   if (!dateStr) return '—';
@@ -36,6 +42,7 @@ export default function MinhaConta({
 
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [mensagemSucesso, setMensagemSucesso] = useState('');
   const [erro, setErro] = useState('');
 
@@ -60,8 +67,8 @@ export default function MinhaConta({
         } else {
           setRoleLabel('Cliente / Responsável');
         }
-        if (me.photo_url && setProfilePic) {
-          setProfilePic(me.photo_url);
+        if (setProfilePic) {
+          setProfilePic(resolveMediaUrl(me.photo_url) || null);
         }
         if (setUserName) {
           setUserName(fullName);
@@ -77,16 +84,26 @@ export default function MinhaConta({
     };
   }, [setProfilePic, setUserName]);
 
-  const handleImageChange = (e) => {
+  const handleImageChange = async (e) => {
     const file = e.target.files?.[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (setProfilePic) {
-          setProfilePic(reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
+    if (!file) return;
+
+    setErro('');
+    setUploadingAvatar(true);
+
+    try {
+      const updated = await uploadCurrentUserAvatar(file);
+      const avatarUrl = resolveMediaUrl(updated?.photo_url) || null;
+      if (setProfilePic) {
+        setProfilePic(avatarUrl);
+      }
+      setMensagemSucesso('Foto de perfil atualizada com sucesso!');
+      setTimeout(() => setMensagemSucesso(''), 3000);
+    } catch (err) {
+      setErro(err.message || 'Não foi possível salvar a foto de perfil.');
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = '';
     }
   };
 
@@ -120,7 +137,6 @@ export default function MinhaConta({
 
   return (
     <div className="min-h-app bg-[#FAF3EC] text-gray-800 flex flex-col w-full notranslate" translate="no">
-      {/* Cabeçalho */}
       <header className="bg-white border-b border-gray-100 px-6 md:px-12 py-4 shadow-sm sticky top-0 z-10">
         <div className="w-full max-w-6xl mx-auto flex items-center justify-between">
           <button
@@ -148,7 +164,6 @@ export default function MinhaConta({
         </div>
       </header>
 
-      {/* Conteúdo Principal */}
       <main className="flex-1 px-4 md:px-12 py-8 max-w-6xl mx-auto w-full space-y-6">
         {mensagemSucesso && (
           <div className="bg-emerald-50 border border-emerald-200 text-[#1b5e3a] px-4 py-3 rounded-2xl text-xs md:text-sm font-semibold text-center">
@@ -162,17 +177,15 @@ export default function MinhaConta({
           </div>
         )}
 
-        {/* LAYOUT EM DUAS COLUNAS */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-          {/* COLUNA ESQUERDA (1 span): Card de Perfil + Botão de Encerrar Sessão */}
           <div className="space-y-4">
             <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-center text-center space-y-4">
               <div className="relative">
-                <div className="w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden bg-emerald-50 border-2 border-[#1b5e3a] flex items-center justify-center text-[#1b5e3a] font-bold text-3xl shadow-sm">
+                <div className="w-24 h-24 md:w-28 md:h-28 rounded-full overflow-hidden bg-emerald-50 border-2 border-[#1b5e3a] flex items-center justify-center text-[#1b5e3a] shadow-sm">
                   {profilePic ? (
                     <img src={profilePic} alt="Perfil" className="w-full h-full object-cover" />
                   ) : (
-                    <span>{(nome || 'U').charAt(0).toUpperCase()}</span>
+                    <User className="w-12 h-12" />
                   )}
                 </div>
 
@@ -198,6 +211,7 @@ export default function MinhaConta({
                   id="upload-avatar"
                   type="file"
                   accept="image/*"
+                  disabled={uploadingAvatar}
                   onChange={handleImageChange}
                   className="hidden"
                 />
@@ -206,13 +220,17 @@ export default function MinhaConta({
               <div>
                 <h1 className="text-base md:text-lg font-bold text-gray-800">{nome}</h1>
                 <p className="text-xs text-gray-500 mt-0.5">{email}</p>
+                {uploadingAvatar && (
+                  <p className="text-[11px] text-[#1b5e3a] font-medium mt-1">
+                    Enviando foto...
+                  </p>
+                )}
                 <span className="inline-block mt-3 px-3 py-1 bg-emerald-50 text-[#1b5e3a] text-[11px] font-bold rounded-full">
                   {roleLabel}
                 </span>
               </div>
             </div>
 
-            {/* Botão de Encerrar Sessão Posicionado na Esquerda */}
             <button
               type="button"
               onClick={onLogout}
@@ -222,7 +240,6 @@ export default function MinhaConta({
             </button>
           </div>
 
-          {/* COLUNA DIREITA (2 spans): Bloco de Dados do Cadastro e Segurança */}
           <div className="lg:col-span-2 space-y-6">
             <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-gray-100 space-y-4">
               <div className="flex justify-between items-center pb-3 border-b border-gray-100">
@@ -339,7 +356,6 @@ export default function MinhaConta({
               </form>
             </div>
 
-            {/* Bloco: Segurança */}
             <div className="bg-white p-5 md:p-6 rounded-2xl shadow-sm border border-gray-100 space-y-3">
               <h2 className="text-xs md:text-sm font-bold text-gray-700 uppercase tracking-wider">
                 Segurança

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   CalendarPlus,
@@ -17,9 +17,32 @@ import {
   MapPin,
   LogOut,
   Sparkles,
+  RefreshCw,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
 import { apiRequest, listAppointments } from './api';
+
+function parseDateSafe(value) {
+  if (!value) return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+
+  const str = String(value).trim();
+  const isoSemTz = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(str);
+  const dt = new Date(isoSemTz ? str : str);
+  if (!Number.isNaN(dt.getTime())) return dt;
+
+  const normalized = str.replace(' ', 'T');
+  const dt2 = new Date(normalized);
+  return Number.isNaN(dt2.getTime()) ? null : dt2;
+}
+
+function getAppointmentDate(appt) {
+  return parseDateSafe(
+    appt?.date_time || appt?.scheduled_at || appt?.start_time || appt?.date
+  );
+}
 
 function isSameDay(dateA, dateB) {
   return (
@@ -29,14 +52,28 @@ function isSameDay(dateA, dateB) {
   );
 }
 
-function formatHora(isoStr) {
-  if (!isoStr) return '--:--';
-  const dt = new Date(isoStr);
-  if (Number.isNaN(dt.getTime())) return '--:--';
-  return dt.toLocaleTimeString('pt-BR', {
+function formatHora(dateObj) {
+  if (!dateObj) return '--:--';
+  return dateObj.toLocaleTimeString('pt-BR', {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function isCancelledStatus(status) {
+  const st = String(status || '').toLowerCase();
+  return st === 'cancelado' || st === 'cancelled' || st === 'canceled';
+}
+
+function extractPatientId(appt) {
+  return (
+    appt?.client_id ??
+    appt?.patient_id ??
+    appt?.client?.id ??
+    appt?.patient?.id ??
+    appt?.user_id ??
+    null
+  );
 }
 
 export default function DashboardProfissional({
@@ -48,89 +85,111 @@ export default function DashboardProfissional({
   const [appointments, setAppointments] = useState([]);
   const [patientsCount, setPatientsCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [todayTick, setTodayTick] = useState(() => new Date());
 
   const abrirGoogleAgenda = () => {
     window.open('https://calendar.google.com', '_blank', 'noopener,noreferrer');
   };
 
+  const carregarDashboard = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [apptsRes, usersRes] = await Promise.all([
+        listAppointments().catch(() => []),
+        apiRequest('/users/?role=client').catch(() => null),
+      ]);
+
+      const listaAppts = Array.isArray(apptsRes)
+        ? apptsRes
+        : Array.isArray(apptsRes?.items)
+        ? apptsRes.items
+        : [];
+      setAppointments(listaAppts);
+      setTodayTick(new Date());
+
+      if (Array.isArray(usersRes)) {
+        const clientes = usersRes.filter((u) => !u.role || u.role === 'client');
+        const idsUnicos = new Set(clientes.map((u) => u.id ?? u.email));
+        setPatientsCount(idsUnicos.size);
+      } else {
+        const nomesUnicos = new Set(
+          listaAppts
+            .map((a) => a.dependent_name || a.patient_name || a.client_name)
+            .filter(Boolean)
+        );
+        setPatientsCount(nomesUnicos.size);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
-
-    async function carregarDashboard() {
-      setLoading(true);
-      try {
-        const [apptsRes, usersRes] = await Promise.all([
-          listAppointments().catch(() => []),
-          apiRequest('/users/').catch(() => null),
-        ]);
-
-        if (!active) return;
-
-        const listaAppts = Array.isArray(apptsRes) ? apptsRes : [];
-        setAppointments(listaAppts);
-
-        if (Array.isArray(usersRes)) {
-          const clientes = usersRes.filter((u) => !u.role || u.role === 'client');
-          setPatientsCount(clientes.length);
-        } else {
-          const nomesUnicos = new Set(
-            listaAppts
-              .map((a) => a.dependent_name || a.patient_name || a.client_name)
-              .filter(Boolean)
-          );
-          setPatientsCount(nomesUnicos.size);
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    carregarDashboard();
+    carregarDashboard().catch(() => {
+      if (active) setLoading(false);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [carregarDashboard]);
 
-  const hoje = useMemo(() => new Date(), []);
+  const handleAbrirProntuario = useCallback(
+    (item) => {
+      if (!onNavigate) return;
+      const patientId = item?.patientId ?? extractPatientId(item?.raw);
+      if (patientId) {
+        onNavigate('detalhe-paciente', {
+          patientId,
+          patientName: item?.nomeCurto || item?.paciente,
+        });
+      } else {
+        onNavigate('pacientes');
+      }
+    },
+    [onNavigate]
+  );
 
   const atendimentosNoMesCount = useMemo(() => {
     return appointments.filter((appt) => {
-      if (!appt.date_time) return false;
-      const dt = new Date(appt.date_time);
+      if (isCancelledStatus(appt.status)) return false;
+      const dt = getAppointmentDate(appt);
       return (
-        !Number.isNaN(dt.getTime()) &&
-        dt.getFullYear() === hoje.getFullYear() &&
-        dt.getMonth() === hoje.getMonth()
+        dt &&
+        dt.getFullYear() === todayTick.getFullYear() &&
+        dt.getMonth() === todayTick.getMonth()
       );
     }).length;
-  }, [appointments, hoje]);
+  }, [appointments, todayTick]);
 
   const atendimentosHoje = useMemo(() => {
     return appointments
       .filter((appt) => {
-        if (!appt.date_time) return false;
-        const dt = new Date(appt.date_time);
-        return !Number.isNaN(dt.getTime()) && isSameDay(dt, hoje);
+        if (isCancelledStatus(appt.status)) return false;
+        const dt = getAppointmentDate(appt);
+        return dt && isSameDay(dt, todayTick);
       })
-      .sort((a, b) => new Date(a.date_time) - new Date(b.date_time))
+      .sort((a, b) => getAppointmentDate(a) - getAppointmentDate(b))
       .map((appt, idx) => {
+        const dt = getAppointmentDate(appt);
         const pacienteNome =
-          appt.dependent_name ||
-          appt.patient_name ||
           appt.client_name ||
+          appt.patient_name ||
+          appt.dependent_name ||
           `Paciente #${appt.id ?? idx + 1}`;
         const idade = appt.dependent_age ?? appt.patient_age;
-        const statusRaw = (appt.status || 'confirmado').toLowerCase();
+        const statusRaw = String(appt.status || 'confirmado').toLowerCase();
         const statusLabel =
-          statusRaw === 'aguardando' || statusRaw === 'pendente'
+          statusRaw === 'aguardando' || statusRaw === 'pendente' || statusRaw === 'pending'
             ? 'Aguardando'
-            : statusRaw === 'cancelado'
-            ? 'Cancelado'
+            : statusRaw === 'realizado' || statusRaw === 'concluido' || statusRaw === 'concluído'
+            ? 'Realizado'
             : 'Confirmado';
 
         return {
           id: appt.id ?? idx,
-          horario: formatHora(appt.date_time),
+          patientId: extractPatientId(appt),
+          horario: formatHora(dt),
           paciente: idade ? `${pacienteNome} (${idade} anos)` : pacienteNome,
           nomeCurto: pacienteNome,
           idade: idade || null,
@@ -140,7 +199,7 @@ export default function DashboardProfissional({
           raw: appt,
         };
       });
-  }, [appointments, hoje]);
+  }, [appointments, todayTick]);
 
   const proximasConsultasMobile = useMemo(
     () => atendimentosHoje.slice(0, 2),
@@ -149,7 +208,7 @@ export default function DashboardProfissional({
 
   const relatoriosPendentesCount = useMemo(() => {
     return appointments.filter((a) => {
-      const st = (a.status || '').toLowerCase();
+      const st = String(a.status || '').toLowerCase();
       return st === 'realizado' || st === 'concluido' || st === 'concluído';
     }).length;
   }, [appointments]);
@@ -198,13 +257,18 @@ export default function DashboardProfissional({
 
   const lembretesDevolutiva = useMemo(() => {
     return atendimentosHoje
-      .filter((item) => item.tipo.toLowerCase().includes('devolutiva') || item.status === 'Aguardando')
+      .filter(
+        (item) =>
+          item.tipo.toLowerCase().includes('devolutiva') || item.status === 'Aguardando'
+      )
       .slice(0, 2)
       .map((item) => ({
         id: `lemb-${item.id}`,
+        patientId: item.patientId,
         paciente: item.nomeCurto,
         motivo: `${item.tipo} agendado para hoje às ${item.horario}`,
         acao: 'Abrir prontuário',
+        rawItem: item,
       }));
   }, [atendimentosHoje]);
 
@@ -313,7 +377,6 @@ export default function DashboardProfissional({
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-24 md:pb-8">
-        {/* Cabeçalho Superior */}
         <header className="bg-white border-b border-gray-100 px-5 md:px-10 py-4 sticky top-0 z-10 shadow-sm">
           <div className="max-w-6xl mx-auto flex justify-between items-center gap-3">
             <div className="flex items-center gap-3">
@@ -329,6 +392,16 @@ export default function DashboardProfissional({
             </div>
 
             <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={carregarDashboard}
+                disabled={loading}
+                aria-label="Atualizar dashboard"
+                className="p-2 rounded-xl bg-gray-50 hover:bg-emerald-50 text-[#1b5e3a] border border-gray-200 transition cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
+
               <button
                 type="button"
                 onClick={() => onNavigate && onNavigate('marcar-consulta-profissional')}
@@ -363,7 +436,6 @@ export default function DashboardProfissional({
           </div>
         </header>
 
-        {/* Conteúdo Principal */}
         <main className="flex-1 px-4 md:px-10 py-6 max-w-6xl mx-auto w-full flex flex-col gap-6">
           {/* VISÃO EXCLUSIVA MOBILE */}
           <div className="space-y-4 md:hidden">
@@ -384,7 +456,7 @@ export default function DashboardProfissional({
                   Próximas Consultas
                 </h2>
                 <span className="text-[11px] bg-white/20 text-white px-2 py-0.5 rounded-md font-semibold">
-                  {loading ? '...' : `Próximas ${proximasConsultasMobile.length}`}
+                  {loading ? '...' : `Hoje (${atendimentosHoje.length})`}
                 </span>
               </div>
 
@@ -401,7 +473,8 @@ export default function DashboardProfissional({
                   proximasConsultasMobile.map((consulta) => (
                     <div
                       key={consulta.id}
-                      className="bg-white text-gray-800 p-3 rounded-xl shadow-sm flex items-center justify-between gap-2"
+                      onClick={() => handleAbrirProntuario(consulta)}
+                      className="bg-white text-gray-800 p-3 rounded-xl shadow-sm flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
                         <span className="shrink-0 text-xs font-bold text-[#1b5e3a] bg-emerald-50 px-2 py-1.5 rounded-lg border border-emerald-100">
@@ -431,7 +504,10 @@ export default function DashboardProfissional({
 
                       <button
                         type="button"
-                        onClick={() => onNavigate && onNavigate('pacientes')}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleAbrirProntuario(consulta);
+                        }}
                         className="tap-area text-[11px] font-bold text-[#1b5e3a] hover:underline flex items-center gap-0.5 shrink-0 cursor-pointer"
                       >
                         Prontuário <ChevronRight className="w-3.5 h-3.5" />
@@ -524,7 +600,6 @@ export default function DashboardProfissional({
             </section>
 
             <section className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-              {/* Coluna Maior (2 spans): Próximos Atendimentos do Dia */}
               <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
                 <div className="flex justify-between items-center pb-3 border-b border-gray-100">
                   <div className="flex items-center gap-2">
@@ -549,7 +624,7 @@ export default function DashboardProfissional({
                     atendimentosHoje.map((sessao) => (
                       <div
                         key={sessao.id}
-                        onClick={() => onNavigate && onNavigate('pacientes')}
+                        onClick={() => handleAbrirProntuario(sessao)}
                         className="p-4 rounded-xl border border-gray-100 bg-gray-50/50 hover:bg-emerald-50/40 hover:border-emerald-200 transition flex items-center justify-between gap-3 cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
@@ -581,17 +656,23 @@ export default function DashboardProfissional({
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-end text-xs font-bold text-[#1b5e3a] gap-1">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleAbrirProntuario(sessao);
+                          }}
+                          className="flex items-center justify-end text-xs font-bold text-[#1b5e3a] hover:underline gap-1 cursor-pointer shrink-0"
+                        >
                           <span>Abrir prontuário</span>
                           <ChevronRight className="w-4 h-4" />
-                        </div>
+                        </button>
                       </div>
                     ))
                   )}
                 </div>
               </div>
 
-              {/* Coluna Menor (1 span): Lembretes de Devolutiva */}
               <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 space-y-4">
                 <div className="flex items-center gap-2 pb-3 border-b border-gray-100">
                   <Bell className="w-4 h-4 text-amber-600" />
@@ -620,7 +701,7 @@ export default function DashboardProfissional({
                         <p className="text-xs text-gray-600 leading-relaxed">{lembrete.motivo}</p>
                         <button
                           type="button"
-                          onClick={() => onNavigate && onNavigate('pacientes')}
+                          onClick={() => handleAbrirProntuario(lembrete.rawItem)}
                           className="text-[11px] font-bold text-[#1b5e3a] hover:underline pt-1 inline-block cursor-pointer"
                         >
                           {lembrete.acao} &rarr;

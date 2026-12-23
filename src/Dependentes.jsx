@@ -7,6 +7,13 @@ import {
 } from 'lucide-react';
 import { createDependent, deleteDependent, listDependents } from './api';
 
+const PARENTESCOS_PERMITIDOS = [
+  'Filho(a)',
+  'Enteado(a)',
+  'Tutelado(a)',
+  'Outro',
+];
+
 function formatBirthDateBR(isoDate) {
   if (!isoDate) return '';
   const parts = String(isoDate).split('T')[0].split('-');
@@ -17,10 +24,43 @@ function formatBirthDateBR(isoDate) {
 function toIsoBirthDate(brDate) {
   const digits = brDate.replace(/\D/g, '');
   if (digits.length !== 8) return null;
-  const day = digits.slice(0, 2);
-  const month = digits.slice(2, 4);
-  const year = digits.slice(4, 8);
-  return `${year}-${month}-${day}`;
+  const day = Number(digits.slice(0, 2));
+  const month = Number(digits.slice(2, 4));
+  const year = Number(digits.slice(4, 8));
+
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900) return null;
+  const dateObj = new Date(year, month - 1, day);
+  if (
+    dateObj.getFullYear() !== year ||
+    dateObj.getMonth() !== month - 1 ||
+    dateObj.getDate() !== day
+  ) {
+    return null;
+  }
+  if (dateObj > new Date()) return null;
+
+  return `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function isValidCPF(cpfValue) {
+  const cpf = String(cpfValue || '').replace(/\D/g, '');
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+
+  let sum = 0;
+  for (let i = 0; i < 9; i += 1) {
+    sum += Number(cpf[i]) * (10 - i);
+  }
+  let remainder = (sum * 10) % 11;
+  if (remainder === 10 || remainder === 11) remainder = 0;
+  if (remainder !== Number(cpf[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i += 1) {
+    sum += Number(cpf[i]) * (11 - i);
+  }
+  remainder = (sum * 10) % 11;
+  if (remainder === 10 || remainder === 11) remainder = 0;
+  return remainder === Number(cpf[10]);
 }
 
 export default function Dependentes({ onNavigate }) {
@@ -33,7 +73,7 @@ export default function Dependentes({ onNavigate }) {
   const [nome, setNome] = useState('');
   const [dataNascimento, setDataNascimento] = useState('');
   const [cpf, setCpf] = useState('');
-  const [parentesco, setParentesco] = useState('Filho');
+  const [parentesco, setParentesco] = useState('Filho(a)');
   const [dependenteParaExcluir, setDependenteParaExcluir] = useState(null);
 
   const carregarDependentes = async () => {
@@ -43,7 +83,7 @@ export default function Dependentes({ onNavigate }) {
       const data = await listDependents();
       setDependentes(Array.isArray(data) ? data : []);
     } catch (err) {
-      setErro(err.message || 'Erro ao carregar dependentes.');
+      setErro(err.message || 'Não foi possível carregar os dependentes.');
     } finally {
       setLoading(false);
     }
@@ -75,8 +115,14 @@ export default function Dependentes({ onNavigate }) {
     setErro('');
 
     const isoBirthDate = toIsoBirthDate(dataNascimento);
-    if (!nome.trim() || !isoBirthDate || !cpf.trim()) {
-      setErro('Preencha nome, data de nascimento válida (DD/MM/AAAA) e CPF.');
+    if (!nome.trim() || !isoBirthDate) {
+      setErro('Informe o nome completo e uma data de nascimento válida (DD/MM/AAAA).');
+      return;
+    }
+
+    const cpfDigits = cpf.replace(/\D/g, '');
+    if (!isValidCPF(cpfDigits)) {
+      setErro('CPF inválido. Verifique os dígitos informados.');
       return;
     }
 
@@ -85,7 +131,7 @@ export default function Dependentes({ onNavigate }) {
       const criado = await createDependent({
         full_name: nome.trim(),
         birth_date: isoBirthDate,
-        cpf: cpf.replace(/\D/g, ''),
+        cpf: cpfDigits,
         relationship_type: parentesco,
       });
 
@@ -93,7 +139,7 @@ export default function Dependentes({ onNavigate }) {
       setNome('');
       setDataNascimento('');
       setCpf('');
-      setParentesco('Filho');
+      setParentesco('Filho(a)');
       setExibindoFormulario(false);
     } catch (err) {
       setErro(err.message || 'Não foi possível cadastrar o dependente.');
@@ -226,10 +272,11 @@ export default function Dependentes({ onNavigate }) {
                   onChange={(e) => setParentesco(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:border-[#1b5e3a]"
                 >
-                  <option value="Filho">Filho(a)</option>
-                  <option value="Enteado">Enteado(a)</option>
-                  <option value="Tutelado">Tutelado(a)</option>
-                  <option value="Outro">Outro</option>
+                  {PARENTESCOS_PERMITIDOS.map((opcao) => (
+                    <option key={opcao} value={opcao}>
+                      {opcao}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -367,7 +414,7 @@ export default function Dependentes({ onNavigate }) {
             <div className="space-y-1">
               <h3 className="text-base font-bold text-gray-900">Excluir Dependente?</h3>
               <p className="text-xs text-gray-500">
-                Tem a certeza de que deseja remover o cadastro deste dependente? Esta ação não pode
+                Tem certeza de que deseja remover o cadastro deste dependente? Esta ação não pode
                 ser desfeita.
               </p>
             </div>

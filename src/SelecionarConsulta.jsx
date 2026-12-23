@@ -5,12 +5,13 @@ import {
   Users,
   UserCheck,
 } from 'lucide-react';
-import { apiRequest, listDependents } from './api';
+import { apiRequest, listAppointmentTypes, listDependents } from './api';
 
 export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) {
   const [dependentes, setDependentes] = useState([]);
   const [profissionais, setProfissionais] = useState([]);
   const [tiposConsulta, setTiposConsulta] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   const [especialidade, setEspecialidade] = useState('Psicopedagogia Clínica');
   const [profissionalId, setProfissionalId] = useState('');
@@ -21,30 +22,38 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
     let active = true;
 
     async function carregarOpcoes() {
-      const [depsRes, profsRes, typesRes] = await Promise.all([
-        listDependents().catch(() => []),
-        apiRequest('/professional/').catch(() => []),
-        apiRequest('/appointment-types/').catch(() => []),
-      ]);
+      setLoading(true);
+      try {
+        const [depsRes, profsRes, typesRes] = await Promise.all([
+          listDependents().catch(() => []),
+          apiRequest('/users/my-professionals')
+            .catch(() => apiRequest('/users/psychologists'))
+            .catch(() => apiRequest('/professional/'))
+            .catch(() => []),
+          listAppointmentTypes().catch(() => apiRequest('/appointment-types/').catch(() => [])),
+        ]);
 
-      if (!active) return;
+        if (!active) return;
 
-      const depsList = Array.isArray(depsRes) ? depsRes : [];
-      setDependentes(depsList);
-      if (depsList.length > 0) {
-        setDependenteId(String(depsList[0].id));
-      }
+        const depsList = Array.isArray(depsRes) ? depsRes : [];
+        setDependentes(depsList);
+        if (depsList.length > 0) {
+          setDependenteId(String(depsList[0].id));
+        }
 
-      const profsList = Array.isArray(profsRes) ? profsRes : [];
-      setProfissionais(profsList);
-      if (profsList.length > 0) {
-        setProfissionalId(String(profsList[0].id));
-      }
+        const profsList = Array.isArray(profsRes) ? profsRes : [];
+        setProfissionais(profsList);
+        if (profsList.length > 0) {
+          setProfissionalId(String(profsList[0].id));
+        }
 
-      const typesList = Array.isArray(typesRes) ? typesRes : [];
-      setTiposConsulta(typesList);
-      if (typesList.length > 0) {
-        setTipoAtendimentoId(String(typesList[0].id));
+        const typesList = Array.isArray(typesRes) ? typesRes : [];
+        setTiposConsulta(typesList);
+        if (typesList.length > 0) {
+          setTipoAtendimentoId(String(typesList[0].id));
+        }
+      } finally {
+        if (active) setLoading(false);
       }
     }
 
@@ -66,14 +75,14 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
     if (setDadosAgendamento) {
       setDadosAgendamento({
         especialidade,
-        professionalId: profSelecionado ? profSelecionado.id : Number(profissionalId) || 1,
+        professionalId: profSelecionado ? profSelecionado.id : Number(profissionalId) || null,
         profissional: profSelecionado?.full_name || profSelecionado?.name || 'Profissional',
         crm: profSelecionado?.crp || profSelecionado?.registration || '',
         dependentId: depSelecionado ? depSelecionado.id : dependenteId ? Number(dependenteId) : null,
         paciente: depSelecionado?.full_name || 'Titular / Responsável',
         appointmentTypeId: tipoSelecionado
           ? tipoSelecionado.id
-          : Number(tipoAtendimentoId) || 1,
+          : Number(tipoAtendimentoId) || null,
         tipoAtendimento: tipoSelecionado?.name || 'Avaliação Psicopedagógica',
         modality: tipoSelecionado?.modality || 'Presencial',
       });
@@ -85,7 +94,6 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
   return (
     <div className="min-h-app bg-ivory flex flex-col justify-between relative">
       <div>
-        {/* Cabeçalho */}
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 shadow-sm">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <button
@@ -111,7 +119,6 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
           </div>
         </header>
 
-        {/* Conteúdo Principal */}
         <main className="px-4 py-8 max-w-md mx-auto w-full space-y-6 pb-24">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Agendar Consulta</h1>
@@ -141,7 +148,11 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
               <label className="block font-semibold text-gray-700 mb-1">
                 Profissional <span className="text-red-500">*</span>
               </label>
-              {profissionais.length > 0 ? (
+              {loading ? (
+                <div className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-400">
+                  Carregando profissionais...
+                </div>
+              ) : profissionais.length > 0 ? (
                 <select
                   value={profissionalId}
                   onChange={(e) => setProfissionalId(e.target.value)}
@@ -189,7 +200,11 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
               <label className="block font-semibold text-gray-700 mb-1">
                 Tipo de Atendimento <span className="text-red-500">*</span>
               </label>
-              {tiposConsulta.length > 0 ? (
+              {loading ? (
+                <div className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-gray-400">
+                  Carregando tipos de atendimento...
+                </div>
+              ) : tiposConsulta.length > 0 ? (
                 <select
                   value={tipoAtendimentoId}
                   onChange={(e) => setTipoAtendimentoId(e.target.value)}
@@ -218,7 +233,8 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
             <div className="pt-4">
               <button
                 type="submit"
-                className="w-full py-3.5 bg-[#1b5e3a] text-white font-bold rounded-xl shadow-md hover:opacity-95 transition flex items-center justify-center gap-2 cursor-pointer"
+                disabled={loading}
+                className="w-full py-3.5 bg-[#1b5e3a] text-white font-bold rounded-xl shadow-md hover:opacity-95 disabled:opacity-60 transition flex items-center justify-center gap-2 cursor-pointer"
               >
                 Avançar para horários &rsaquo;
               </button>
@@ -227,7 +243,6 @@ export default function SelecionarConsulta({ onNavigate, setDadosAgendamento }) 
         </main>
       </div>
 
-      {/* NAVEGAÇÃO INFERIOR MOBILE */}
       <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
         <button
           type="button"

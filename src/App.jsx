@@ -16,13 +16,25 @@ import DetalhePaciente from './DetalhePaciente';
 import CadastrarPaciente from './CadastrarPaciente';
 import MinhaContaProfissional from './MinhaContaProfissional';
 import ConfiguracoesProfissional from './ConfiguracoesProfissional';
-import { clearToken, getCurrentUser, getToken } from './api';
+import {
+  clearToken,
+  getCurrentUser,
+  getStoredUser,
+  getToken,
+  resolveMediaUrl,
+} from './api';
 
 export default function App() {
   const [currentScreen, setCurrentScreen] = useState('login');
-  const [currentUser, setCurrentUser] = useState(null);
-  const [userName, setUserName] = useState('Usuário');
-  const [profilePic, setProfilePic] = useState(null);
+  const [currentUser, setCurrentUser] = useState(() => getStoredUser());
+  const [userName, setUserName] = useState(() => {
+    const cached = getStoredUser();
+    return cached?.full_name || cached?.username || 'Usuário';
+  });
+  const [profilePic, setProfilePic] = useState(() => {
+    const cached = getStoredUser();
+    return resolveMediaUrl(cached?.photo_url) || null;
+  });
   const [dadosAgendamento, setDadosAgendamento] = useState(null);
   const [selectedPatient, setSelectedPatient] = useState(null);
 
@@ -34,6 +46,30 @@ export default function App() {
     modalidadePadrao: 'Presencial',
   });
 
+  const applyUserSession = (user, requestedScreen = null) => {
+    if (!user) return;
+    const normalizedPhoto = resolveMediaUrl(user.photo_url) || null;
+    setCurrentUser(user);
+    setUserName(user.full_name || user.username || 'Usuário');
+    setProfilePic(normalizedPhoto);
+
+    if (user.must_change_password) {
+      setCurrentScreen('alterar-senha');
+      return;
+    }
+
+    const isProf = user.role === 'psychologist' || user.role === 'clinic_admin';
+    if (requestedScreen) {
+      if (requestedScreen === 'dashboard' && isProf) {
+        setCurrentScreen('dashboard-profissional');
+      } else {
+        setCurrentScreen(requestedScreen);
+      }
+      return;
+    }
+    setCurrentScreen(isProf ? 'dashboard-profissional' : 'dashboard');
+  };
+
   useEffect(() => {
     const token = getToken();
     if (!token) {
@@ -43,15 +79,12 @@ export default function App() {
 
     getCurrentUser()
       .then((user) => {
-        setCurrentUser(user);
-        setUserName(user.full_name || user.username || 'Usuário');
-        if (user.photo_url) setProfilePic(user.photo_url);
-
-        const isProf = user.role === 'psychologist' || user.role === 'clinic_admin';
-        setCurrentScreen(isProf ? 'dashboard-profissional' : 'dashboard');
+        applyUserSession(user);
       })
       .catch(() => {
         clearToken();
+        setCurrentUser(null);
+        setProfilePic(null);
         setCurrentScreen('login');
       });
   }, []);
@@ -59,6 +92,12 @@ export default function App() {
   const handleLogout = () => {
     clearToken();
     setCurrentUser(null);
+    setUserName('Usuário');
+    setProfilePic(null);
+    setSelectedPatient(null);
+    setDadosAgendamento(null);
+    setPacientes([]);
+    setAgendamentos([]);
     setCurrentScreen('login');
   };
 
@@ -67,7 +106,15 @@ export default function App() {
   };
 
   const handleAdicionarPaciente = (novoPaciente) => {
-    setPacientes((prev) => [novoPaciente, ...prev]);
+    setPacientes((prev) => {
+      const semDuplicado = prev.filter(
+        (p) =>
+          p.id !== novoPaciente.id &&
+          (!novoPaciente.email ||
+            String(p.email || '').toLowerCase() !== String(novoPaciente.email).toLowerCase())
+      );
+      return [novoPaciente, ...semDuplicado];
+    });
   };
 
   const renderScreen = () => {
@@ -78,12 +125,7 @@ export default function App() {
             onSwitchToRegister={() => setCurrentScreen('register')}
             onNavigate={(screen, payload) => {
               if (payload?.user) {
-                setCurrentUser(payload.user);
-                setUserName(payload.user.full_name || payload.user.username || 'Usuário');
-                if (payload.user.photo_url) setProfilePic(payload.user.photo_url);
-                const isProf =
-                  payload.user.role === 'psychologist' || payload.user.role === 'clinic_admin';
-                setCurrentScreen(screen === 'dashboard' && isProf ? 'dashboard-profissional' : screen);
+                applyUserSession(payload.user, screen);
                 return;
               }
               setCurrentScreen(screen);
@@ -167,6 +209,7 @@ export default function App() {
       case 'selecionar-consulta':
         return (
           <SelecionarConsulta
+            user={currentUser}
             onNavigate={setCurrentScreen}
             setDadosAgendamento={setDadosAgendamento}
           />
@@ -182,7 +225,22 @@ export default function App() {
         );
 
       case 'alterar-senha':
-        return <AlterarSenha onNavigate={setCurrentScreen} />;
+        return (
+          <AlterarSenha
+            user={currentUser}
+            onNavigate={setCurrentScreen}
+            onPasswordChanged={async () => {
+              const refreshed = await getCurrentUser().catch(() => null);
+              if (refreshed) {
+                applyUserSession({ ...refreshed, must_change_password: false });
+              } else {
+                const isProf =
+                  currentUser?.role === 'psychologist' || currentUser?.role === 'clinic_admin';
+                setCurrentScreen(isProf ? 'dashboard-profissional' : 'dashboard');
+              }
+            }}
+          />
+        );
 
       case 'esqueci-senha':
         return <EsqueciSenha onNavigate={setCurrentScreen} />;
@@ -214,13 +272,14 @@ export default function App() {
             patient={selectedPatient}
             onNavigate={setCurrentScreen}
             onUpdatePatient={(pacienteAtualizado) => {
-              setPacientes(
-                pacientes.map((p) => (p.id === pacienteAtualizado.id ? pacienteAtualizado : p))
+              setPacientes((prev) =>
+                prev.map((p) => (p.id === pacienteAtualizado.id ? pacienteAtualizado : p))
               );
               setSelectedPatient(pacienteAtualizado);
             }}
             onDeletePatient={(id) => {
-              setPacientes(pacientes.filter((p) => p.id !== id));
+              setPacientes((prev) => prev.filter((p) => p.id !== id));
+              setSelectedPatient((prev) => (prev?.id === id ? null : prev));
             }}
           />
         );

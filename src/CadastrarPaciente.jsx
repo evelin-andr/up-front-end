@@ -13,9 +13,31 @@ import {
   CreditCard,
   Phone,
   AtSign,
+  KeyRound,
 } from 'lucide-react';
 import folhaIcon from './folha.png';
 import { createPatientUser } from './api';
+
+function isValidCPF(cpfValue) {
+  const cpf = String(cpfValue || '').replace(/\D/g, '');
+  if (cpf.length !== 11 || /^(\d)\1{10}$/.test(cpf)) return false;
+
+  let sum = 0;
+  for (let i = 0; i < 9; i += 1) {
+    sum += Number(cpf[i]) * (10 - i);
+  }
+  let remainder = (sum * 10) % 11;
+  if (remainder === 10 || remainder === 11) remainder = 0;
+  if (remainder !== Number(cpf[9])) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i += 1) {
+    sum += Number(cpf[i]) * (11 - i);
+  }
+  remainder = (sum * 10) % 11;
+  if (remainder === 10 || remainder === 11) remainder = 0;
+  return remainder === Number(cpf[10]);
+}
 
 export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
   const [nome, setNome] = useState('');
@@ -27,6 +49,8 @@ export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
   const [escolaridade, setEscolaridade] = useState('');
   const [categoria, setCategoria] = useState('meus');
   const [observacoes, setObservacoes] = useState('');
+  const [senhaPadrao, setSenhaPadrao] = useState('Mudar@123');
+  const [exigirAtivacao, setExigirAtivacao] = useState(true);
   const [saving, setSaving] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -61,36 +85,45 @@ export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErro('');
+
+    if (!isValidCPF(cpf)) {
+      setErro('CPF inválido. Verifique os dígitos informados.');
+      return;
+    }
+
+    if (senhaPadrao.trim().length < 6) {
+      setErro('A senha padrão deve ter no mínimo 6 caracteres.');
+      return;
+    }
+
     setSaving(true);
 
     try {
-      const criado = await createPatientUser({
+      const payload = {
         full_name: nome.trim(),
-        username: username.trim(),
+        username: username.trim().toLowerCase(),
         email: email.trim().toLowerCase(),
         phone: telefone.replace(/\D/g, ''),
-        cpf: cpf.replace(/\D/g, ''),
-        age: Number(idade),
-        education_level: escolaridade.trim() || null,
-        category: categoria,
-        notes: observacoes.trim() || null,
+        password: senhaPadrao.trim(),
+        must_change_password: exigirAtivacao,
         role: 'client',
-      });
+      };
+
+      const criado = await createPatientUser(payload);
 
       const pacienteFormatado = {
         id: criado?.id || Date.now(),
         nome: criado?.full_name || nome.trim(),
-        username: criado?.username || username.trim(),
-        email: criado?.email || email.trim(),
+        username: criado?.username || username.trim().toLowerCase(),
+        email: criado?.email || email.trim().toLowerCase(),
         telefone: criado?.phone || telefone,
-        cpf: criado?.cpf || cpf,
-        idade: criado?.age ?? Number(idade),
-        escolaridade: criado?.education_level || escolaridade,
-        categoria: criado?.category || categoria,
-        foto:
-          criado?.photo_url ||
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&h=100&fit=crop&crop=faces',
-        observacoes: criado?.notes ?? observacoes,
+        cpf,
+        idade: idade ? Number(idade) : null,
+        escolaridade: escolaridade.trim(),
+        categoria,
+        foto: criado?.photo_url || null,
+        observacoes: observacoes.trim(),
+        must_change_password: Boolean(criado?.must_change_password ?? exigirAtivacao),
       };
 
       if (onSavePatient) {
@@ -208,7 +241,6 @@ export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
 
       {/* ÁREA DE CONTEÚDO PRINCIPAL */}
       <div className="flex-1 md:ml-64 flex flex-col min-h-app pb-12">
-        {/* CABEÇALHO PADRÃO */}
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 sticky top-0 z-10 shadow-sm flex items-center justify-between">
           <button
             type="button"
@@ -226,7 +258,6 @@ export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
           <div className="w-12"></div>
         </header>
 
-        {/* Conteúdo do Formulário */}
         <main className="flex-1 w-full max-w-4xl mx-auto px-5 md:px-10 py-6 md:py-8">
           <form onSubmit={handleSubmit} className="space-y-5">
             {erro && (
@@ -250,7 +281,7 @@ export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Nome de Utilizador *
@@ -290,7 +321,38 @@ export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
                 O paciente utilizará este e-mail para entrar no aplicativo e visualizar sua agenda.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 gap-4">
+              {/* Senha Padrão / Ativação */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
+                <div>
+                  <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
+                    Senha Padrão / Provisória *
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      required
+                      minLength={6}
+                      value={senhaPadrao}
+                      onChange={(e) => setSenhaPadrao(e.target.value)}
+                      placeholder="Ex: Mudar@123"
+                      className="w-full bg-gray-50/50 pl-10 pr-3.5 py-3 rounded-xl border border-gray-200 text-xs md:text-sm focus:outline-none focus:border-[#1b5e3a] transition"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 cursor-pointer text-xs md:text-sm font-semibold text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={exigirAtivacao}
+                    onChange={(e) => setExigirAtivacao(e.target.checked)}
+                    className="w-4 h-4 accent-[#1b5e3a] rounded cursor-pointer"
+                  />
+                  <span>Exigir troca de senha no 1º acesso</span>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Telefone / WhatsApp *
@@ -330,7 +392,7 @@ export default function CadastrarPaciente({ onNavigate, onSavePatient }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs md:text-sm font-bold text-gray-700 mb-1.5">
                     Idade (Anos) *

@@ -1,16 +1,17 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   LayoutDashboard,
   Calendar,
   Users,
   UserCheck,
+  RefreshCw,
 } from 'lucide-react';
-import { deleteAppointment, listAppointments } from './api';
+import { cancelAppointment, listAppointments } from './api';
 
 function formatDateTimeBR(isoStr) {
   if (!isoStr) return 'Data a confirmar';
   const date = new Date(isoStr);
-  if (Number.isNaN(date.getTime())) return isoStr;
+  if (Number.isNaN(date.getTime())) return String(isoStr);
   return date.toLocaleString('pt-BR', {
     day: '2-digit',
     month: 'long',
@@ -18,6 +19,27 @@ function formatDateTimeBR(isoStr) {
     hour: '2-digit',
     minute: '2-digit',
   });
+}
+
+function normalizarStatusLabel(statusRaw) {
+  const st = String(statusRaw || 'agendado').trim().toLowerCase();
+  if (
+    st === 'cancelado' ||
+    st === 'cancelled' ||
+    st === 'canceled'
+  ) {
+    return 'Cancelado';
+  }
+  if (
+    st === 'realizado' ||
+    st === 'concluido' ||
+    st === 'concluído' ||
+    st === 'completed' ||
+    st === 'done'
+  ) {
+    return 'Realizado';
+  }
+  return 'Confirmado';
 }
 
 export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate }) {
@@ -30,48 +52,51 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
 
   const [agendamentoParaCancelar, setAgendamentoParaCancelar] = useState(null);
 
-  const carregarAgendamentos = async () => {
+  const carregarAgendamentos = useCallback(async () => {
     setLoading(true);
     setErro('');
     try {
       const data = await listAppointments();
-      const lista = Array.isArray(data) ? data : [];
+      const lista = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.items)
+        ? data.items
+        : [];
       if (setAgendamentos) {
         setAgendamentos(lista);
       }
     } catch (err) {
-      setErro(err.message || 'Erro ao carregar agendamentos.');
+      setErro(err.message || 'Não foi possível carregar os agendamentos.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [setAgendamentos]);
 
   useEffect(() => {
     carregarAgendamentos();
-  }, []);
+  }, [carregarAgendamentos]);
 
   const normalizarItem = (item) => {
     const typeLabel =
-      item.type ||
       item.appointment_type?.name ||
+      item.type ||
+      item.type_name ||
       'Consulta Psicopedagógica';
     const professionalLabel =
-      item.professional ||
+      item.professional?.full_name ||
+      (typeof item.professional === 'string' ? item.professional : null) ||
       item.professional_name ||
       (item.professional_id ? `Profissional #${item.professional_id}` : 'Profissional');
     const dependentLabel =
-      item.dependent ||
+      item.dependent?.full_name ||
+      (typeof item.dependent === 'string' ? item.dependent : null) ||
       item.dependent_name ||
+      item.patient?.name ||
       item.patient_name ||
       'Titular / Responsável';
-    const dateLabel = item.date || formatDateTimeBR(item.date_time);
-    const statusRaw = (item.status || 'agendado').toLowerCase();
-    const statusLabel =
-      statusRaw === 'agendado' || statusRaw === 'confirmado'
-        ? 'Confirmado'
-        : statusRaw === 'cancelado'
-        ? 'Cancelado'
-        : 'Realizado';
+    const rawDate = item.date_time || item.scheduled_at || item.start_time || item.date;
+    const dateLabel = formatDateTimeBR(rawDate);
+    const statusLabel = normalizarStatusLabel(item.status);
 
     return {
       ...item,
@@ -98,16 +123,18 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
     return Array.from(set);
   }, [itensNormalizados]);
 
-  const agendamentosFiltrados = itensNormalizados.filter((item) => {
-    const matchStatus = filtroStatus ? item.statusLabel === filtroStatus : true;
-    const matchProfissional = filtroProfissional
-      ? item.professionalLabel === filtroProfissional
-      : true;
-    const matchDependente = filtroDependente
-      ? item.dependentLabel === filtroDependente
-      : true;
-    return matchStatus && matchProfissional && matchDependente;
-  });
+  const agendamentosFiltrados = useMemo(() => {
+    return itensNormalizados.filter((item) => {
+      const matchStatus = filtroStatus ? item.statusLabel === filtroStatus : true;
+      const matchProfissional = filtroProfissional
+        ? item.professionalLabel === filtroProfissional
+        : true;
+      const matchDependente = filtroDependente
+        ? item.dependentLabel === filtroDependente
+        : true;
+      return matchStatus && matchProfissional && matchDependente;
+    });
+  }, [itensNormalizados, filtroStatus, filtroProfissional, filtroDependente]);
 
   const handleAbrirModalCancelar = (item) => {
     setAgendamentoParaCancelar(item);
@@ -118,14 +145,22 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
     setErro('');
     setCanceling(true);
 
+    const targetId = agendamentoParaCancelar.id;
+
     try {
-      await deleteAppointment(agendamentoParaCancelar.id);
+      const atualizado = await cancelAppointment(targetId);
       if (setAgendamentos) {
         setAgendamentos((prev) =>
-          prev.filter((item) => item.id !== agendamentoParaCancelar.id)
+          (Array.isArray(prev) ? prev : []).map((item) => {
+            if (item.id !== targetId) return item;
+            return atualizado && typeof atualizado === 'object'
+              ? { ...item, ...atualizado, status: atualizado.status || 'cancelado' }
+              : { ...item, status: 'cancelado' };
+          })
         );
       }
       setAgendamentoParaCancelar(null);
+      await carregarAgendamentos();
     } catch (err) {
       setErro(err.message || 'Não foi possível cancelar o agendamento.');
     } finally {
@@ -136,7 +171,6 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
   return (
     <div className="min-h-app bg-ivory flex flex-col relative justify-between">
       <div>
-        {/* Cabeçalho */}
         <header className="bg-white border-b border-gray-100 px-4 py-3.5 shadow-sm">
           <div className="max-w-md mx-auto flex items-center justify-between">
             <button
@@ -160,11 +194,18 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
               Agendamentos
             </span>
 
-            <div className="w-10"></div>
+            <button
+              type="button"
+              onClick={carregarAgendamentos}
+              disabled={loading}
+              aria-label="Atualizar agendamentos"
+              className="p-1.5 rounded-lg text-[#1b5e3a] hover:bg-emerald-50 transition cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
           </div>
         </header>
 
-        {/* Conteúdo Principal */}
         <main className="px-4 py-8 max-w-md mx-auto w-full space-y-6 pb-24">
           <div className="flex justify-between items-center gap-3">
             <div className="min-w-0">
@@ -188,7 +229,6 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
             </div>
           )}
 
-          {/* Secção de Filtros */}
           <div className="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 space-y-3 text-xs">
             <span className="font-bold text-gray-700 block">Filtrar Consultas</span>
 
@@ -243,7 +283,6 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
             </div>
           </div>
 
-          {/* Lista de Agendamentos */}
           <div className="space-y-4">
             {loading ? (
               <div className="bg-white rounded-2xl p-8 text-center text-gray-400 text-xs shadow-sm border border-gray-100">
@@ -260,9 +299,11 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
                   className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100 space-y-3"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-bold text-gray-800">{item.typeLabel}</h2>
-                      <p className="text-xs text-gray-600 mt-1">
+                    <div className="min-w-0">
+                      <h2 className="text-base font-bold text-gray-800 break-words">
+                        {item.typeLabel}
+                      </h2>
+                      <p className="text-xs text-gray-600 mt-1 break-words">
                         👩‍⚕️ {item.professionalLabel} &bull; 👤 {item.dependentLabel}
                       </p>
                     </div>
@@ -270,6 +311,8 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
                       className={`text-[10px] px-2.5 py-1 rounded-full font-semibold shrink-0 ${
                         item.statusLabel === 'Confirmado'
                           ? 'bg-emerald-50 text-[#1b5e3a]'
+                          : item.statusLabel === 'Cancelado'
+                          ? 'bg-red-50 text-red-600'
                           : 'bg-gray-100 text-gray-500'
                       }`}
                     >
@@ -277,13 +320,13 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
                     </span>
                   </div>
 
-                  <div className="pt-2 border-t border-gray-50 text-xs text-gray-600 flex items-center justify-between">
+                  <div className="pt-2 border-t border-gray-50 text-xs text-gray-600 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <span>📅 {item.dateLabel}</span>
                     {item.statusLabel === 'Confirmado' && (
                       <button
                         type="button"
                         onClick={() => handleAbrirModalCancelar(item)}
-                        className="tap-area font-bold text-red-600 hover:underline cursor-pointer"
+                        className="tap-area w-full sm:w-auto text-center sm:text-right font-bold text-red-600 hover:underline cursor-pointer"
                       >
                         Cancelar
                       </button>
@@ -296,7 +339,6 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
         </main>
       </div>
 
-      {/* NAVEGAÇÃO INFERIOR MOBILE */}
       <nav className="fixed bottom-0 inset-x-0 md:inset-x-auto md:left-1/2 md:-translate-x-1/2 md:w-full md:max-w-md md:rounded-t-2xl md:border-x bg-white border-t border-gray-200 px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex items-center z-20 shadow-lg">
         <button
           type="button"
@@ -335,7 +377,6 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
         </button>
       </nav>
 
-      {/* MODAL PERSONALIZADO DE CANCELAMENTO */}
       {agendamentoParaCancelar && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-fade-in">
           <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-5 shadow-2xl text-center border border-gray-100">
@@ -358,7 +399,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
             <div className="space-y-1">
               <h3 className="text-base font-bold text-gray-900">Cancelar Agendamento?</h3>
               <p className="text-xs text-gray-500">
-                Tem a certeza de que desejas cancelar esta consulta? Esta ação libertará o horário na
+                Tem certeza de que deseja cancelar esta consulta? Esta ação liberará o horário na
                 agenda.
               </p>
             </div>
@@ -373,7 +414,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
                 type="button"
                 disabled={canceling}
                 onClick={() => setAgendamentoParaCancelar(null)}
-                className="w-1/2 py-3 bg-gray-100 text-gray-700 font-bold text-xs rounded-xl hover:bg-gray-200 transition cursor-pointer"
+                className="w-full py-3 bg-gray-100 text-gray-700 font-bold text-xs rounded-xl hover:bg-gray-200 transition cursor-pointer"
               >
                 Voltar
               </button>
@@ -381,7 +422,7 @@ export default function Agendamentos({ agendamentos, setAgendamentos, onNavigate
                 type="button"
                 disabled={canceling}
                 onClick={handleConfirmarCancelamento}
-                className="w-1/2 py-3 bg-red-600 text-white font-bold text-xs rounded-xl hover:bg-red-700 disabled:opacity-60 transition shadow-sm cursor-pointer"
+                className="w-full py-3 bg-red-600 text-white font-bold text-xs rounded-xl hover:bg-red-700 disabled:opacity-60 transition shadow-sm cursor-pointer"
               >
                 {canceling ? 'Cancelando...' : 'Sim, cancelar'}
               </button>
